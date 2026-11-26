@@ -5815,6 +5815,16 @@ try
     Check(SpdLoaderStore.TrySaveFromFolder(appRoot, "X", onlyFdl1) == null,
         "FDL STORE: a folder with only FDL1 saves nothing instead of a half pair");
 
+    var cacheRows = SpdLoaderStore.List(appRoot);
+    Check(cacheRows.Count == 1 && cacheRows[0].Model == "SC6531E" && cacheRows[0].Complete &&
+          cacheRows[0].Bytes == 6 && cacheRows[0].Origin.Contains("vendor-bin"),
+        "FDL STORE: the manager lists the cached chip with its loaders, size and where they came from");
+
+    Check(!SpdLoaderStore.Delete(appRoot, Path.Combine(dir, "vendor-bin")) &&
+          SpdLoaderStore.Delete(appRoot, Path.Combine(appRoot, "spd", "loaders", "SC6531E")) &&
+          SpdLoaderStore.List(appRoot).Count == 0,
+        "FDL STORE: delete refuses a folder outside the cache and removes the chip folder inside it");
+
     Console.WriteLine($"{passed} regression checks passed.");
     if (skipped > 0) Console.WriteLine($"{skipped} checks skipped (bundled tools not in this checkout).");
 

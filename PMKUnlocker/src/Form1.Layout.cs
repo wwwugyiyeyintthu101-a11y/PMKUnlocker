@@ -197,9 +197,12 @@ namespace PMKUnlocker
             tabQc = new TabPage("Qualcomm") { BackColor = Color.FromArgb(26, 29, 35) };
             tabSamsung = new TabPage("Samsung") { BackColor = Color.FromArgb(26, 29, 35) };
             tabSpd = new TabPage("Spreadtrum") { BackColor = Color.FromArgb(26, 29, 35) };
+            // Which FDL1/FDL2 pair is cached for which chip - the vendor loaders are not bundled, so this is
+            // where a shop puts them once (from a PAC or a ResearchDownload folder).
+            tabSpdLoaders = new TabPage("FDL Loaders") { BackColor = Color.FromArgb(26, 29, 35) };
             tabHisi = new TabPage("HiSilicon") { BackColor = Color.FromArgb(26, 29, 35) };
 
-            tabControl.TabPages.AddRange(new TabPage[] { tabAdb, tabFb, tabMtk, tabQc, tabSamsung, tabSpd, tabHisi });
+            tabControl.TabPages.AddRange(new TabPage[] { tabAdb, tabFb, tabMtk, tabQc, tabSamsung, tabSpd, tabSpdLoaders, tabHisi });
 
             // --- 1. ADB TAB ---
             btnAdbInfo = Create3DButton("🔍 Read Full Info", UiX(0), UiY(0), UiBtnW, UiBtnH, ButtonTheme.Cyan);
@@ -1008,7 +1011,7 @@ namespace PMKUnlocker
 
             Label lblSpdHint = new Label
             {
-                Text = "PAC flash: spd_dump is bundled (bundled-tools/spd) and the PAC is unpacked inside the tool - no unpac.exe or ResearchDownload needed. Pick the PAC, tick partitions, flash.",
+                Text = "PAC flash: spd_dump is bundled (bundled-tools/spd) and the PAC is unpacked inside the tool - no unpac.exe or ResearchDownload needed. Pick the PAC, tick partitions, flash. FDL1/FDL2 are cached per chip on the FDL Loaders tab, so FRP/partition work needs no PAC.",
                 Location = new Point(UiX(0), UiY(1) + 8),
                 AutoSize = true,
                 ForeColor = Color.FromArgb(150, 165, 185),
@@ -1071,6 +1074,8 @@ namespace PMKUnlocker
     grpSpdInfo, grpSpdUnlock, grpSpdReboot, grpSpdPart, grpSpdDiag,
                 txtSpdFirmware, btnSpdPickFirmware, btnSpdDirectFlash
 });
+            BuildSpdLoadersTab();   // FDL cache manager — spd\loaders\<chip>
+
             // --- 8. HISILICON (HUAWEI / HONOR) TAB — PotatoNV core နဲ့ Kirin unlock ---
             // Row 1: Kirin model + COM port (testpoint mode) + START
             btnHisiStartUnlock = Create3DButton("🔓 START UNLOCK", UiX(0), UiY(0), UiBtnW, UiBtnH, ButtonTheme.Red);
@@ -1389,8 +1394,8 @@ namespace PMKUnlocker
                 BackColor = Color.FromArgb(22, 25, 30),
                 Padding = new Padding(6, 7, 0, 0)   // raised border + button gap
             };
-            // platform bar — tab ၇ ခု (Setup tab ကို operator ဖယ်ခိုင်းလို့ မပါတော့ဘူး)
-            string[] platformNames = { "ADB", "Fastboot", "MediaTek", "Qualcomm", "Samsung", "Spreadtrum", "HiSilicon" };
+            // platform bar — tab ၈ ခု (Setup tab ကို operator ဖယ်ခိုင်းလို့ မပါတော့ဘူး; FDL Loaders က SPD loader cache)
+            string[] platformNames = { "ADB", "Fastboot", "MediaTek", "Qualcomm", "Samsung", "Spreadtrum", "FDL Loaders", "HiSilicon" };
             platformBtns = new List<Button>();
             for (int i = 0; i < platformNames.Length; i++)
             {

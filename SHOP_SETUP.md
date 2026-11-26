@@ -18,7 +18,9 @@ This is a release candidate. Device operations still require validation on the m
      the chosen PAC automatically, so the Loader row can stay on "Auto (PAC FDL)". The first time a SPD
      action runs with nothing cached, the tool offers one setup step - a PAC, or the vendor tool's folder
      (e.g. `ResearchDownload\Bin`) - and copies the pair into `spd\loaders\<chip>\`. After that FRP,
-     Userlock and partition work run from a single click with no PAC and no loader pick.
+     Userlock and partition work run from a single click with no PAC and no loader pick. The **FDL Loaders**
+     tab shows every cached chip (files, size, where it came from, date), imports more pairs from a folder
+     or a PAC, opens the cache folder, and deletes a stale or half-copied chip folder.
    - HiSilicon: a compatible bootloader package through the existing Bootloaders control.
 5. Configure the license service using **Server settings** on the login screen.
    Supply the administrator's HTTPS address. No production service is bundled or
