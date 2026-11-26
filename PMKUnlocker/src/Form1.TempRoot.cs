@@ -153,24 +153,67 @@ namespace PMKUnlocker
             string exploitsRoot = Path.Combine(Application.StartupPath, "exploits");
             string manifestPath = Path.Combine(exploitsRoot, "manifest.json");
             ExploitManifest manifest = KernelExploit.LoadManifest(manifestPath);
-            // ရွေးချယ်မှု: GLK1 profile ကိုက်တဲ့ exploit ရှိရင် အဲဒါကို အရင်စမ်း၊ မရှိရင် ရိုးရိုး primary (DFRoot) ကို အရင်
+            // ရွေးချယ်မှု: manifest အစီအစဉ်အတိုင်း (အပေါ်ဆုံး entry အရင်)။ Entry တစ်ခုချင်းက ကိုယ့်အခြေအနေကို
+            // ကိုယ်တိုင်စစ်တယ် (patched kernel / GLK1 profile ရှိမရှိ / DFRoot ရဖူးပြီ)။ ဒါကြောင့် GhostLock ကို
+            // #1 ထားရင် #1 ဖြစ်တယ်၊ မစမ်းနိုင်ရင် DFRoot ကို မကျော်ဘဲ ဆက်စမ်းတယ်။
             var exploitMatches = KernelExploit.FindMatches(manifest, fp);
-            ExploitEntry exploitMatch = null;
             string exploitStatus = exploitMatches.Count == 0
                 ? "no match — " + (string.IsNullOrWhiteSpace(fp.Kernel) ? "?" : fp.Kernel)
                 : "matched: " + exploitMatches.Count + " entr" + (exploitMatches.Count == 1 ? "y" : "ies");
-            ExploitEntry profileFirst = exploitMatches.FirstOrDefault(e => KernelExploit.HasExactProfile(exploitsRoot, e, fp.Kernel));
-            // GhostLock reclaim ဖြစ်နိုင်ခြေ နည်းလို့ ကျရှုံးရင် kernel panic + reboot ဖြစ်တယ် (garnet တိုင်းထား: boot ၄ ခါ ၁ ခါ)။
-            // ဒါကြောင့် profile ကိုက်ရင်တောင် DFRoot ကို အရင်စမ်းပြီး၊ မရမှ profile exploit ကို fallback အနေနဲ့ ဆက်စမ်းတယ်။
-            if (profileFirst != null && exploitMatches.Count > 1)
-                exploitMatch = exploitMatches.First(e => !string.Equals(e.Id, profileFirst.Id, StringComparison.Ordinal));
-            else if (profileFirst != null) exploitMatch = profileFirst;
-            else if (exploitMatches.Count > 0) exploitMatch = exploitMatches[0];
             // measured-patched firmware (exploits\patched-kernels.txt) သို့မဟုတ် published fix floor —
             // kernel က stale waiter ကို ရှင်းထားရင် GhostLock ရဲ့ stack write က ဘယ် profile နဲ့မှ မရောက်နိုင်
             string patchedNote = KernelExploit.PatchedKernelNote(exploitsRoot, fp.Kernel, fp.Patch);
-            // gate ကို entry တစ်ခုချင်းအတွက် — DFRoot (APK) ကို kernel fix floor နဲ့ မပိတ်ရ
-            bool unsupportedFirmware = exploitMatch != null && IsGhostLockExploit(exploitMatch) && patchedNote != null;
+            var runnable = new List<ExploitEntry>();
+            var skippedExploits = new List<(ExploitEntry Entry, string Why)>();
+            bool ghostBlockedByFirmware = false;
+            foreach (ExploitEntry cand in exploitMatches)
+            {
+                if (!IsGhostLockExploit(cand))
+                {
+                    runnable.Add(cand);
+                    continue;
+                }
+                if (patchedNote != null)
+                {
+                    ghostBlockedByFirmware = true;
+                    skippedExploits.Add((cand, "kernel မှာ CVE-2026-43499 fix ပါပြီ — " + patchedNote));
+                    continue;
+                }
+                if (!KernelExploit.HasExactProfile(exploitsRoot, cand, fp.Kernel))
+                {
+                    skippedExploits.Add((cand, "GLK1 profile မရှိ — " +
+                        (string.IsNullOrWhiteSpace(fp.Kernel) ? "kernel ?" : fp.Kernel)));
+                    continue;
+                }
+                if (DfrootVerifiedFor(selectedAdbSerial))
+                {
+                    skippedExploits.Add((cand, "DFRoot က ဒီဖုန်းမှာ temp root ရဖူးပြီ — GhostLock မစမ်းဘူး (panic အန္တရာယ်)"));
+                    continue;
+                }
+                runnable.Add(cand);
+            }
+            ExploitEntry exploitMatch = runnable.FirstOrDefault();
+            // GhostLock တစ်ခုတည်း ကိုက်ပြီး kernel က patched ဖြစ်နေရင် exploit လုံးဝ မစမ်းတော့ဘူး
+            bool unsupportedFirmware = exploitMatch == null && ghostBlockedByFirmware;
+
+            // ရွေးထားတဲ့ entry က ဒီဖုန်းမှာ gate ကြောင့် မစမ်းနိုင်ရင် အကြောင်းပြပြီး ရပ် — "ဖုန်းမတူ" လို့ မမှားပါစေနဲ့
+            if (pickedEntry != null)
+            {
+                var pickSkip = skippedExploits.FirstOrDefault(s =>
+                    string.Equals(s.Entry.Id, pickedEntry.Id, StringComparison.Ordinal));
+                if (pickSkip.Entry != null)
+                {
+                    ConfirmDialog.Show(
+                        "ရွေးထားတဲ့ exploit ကို ဒီဖုန်းမှာ မစမ်းနိုင်ပါ။" + Environment.NewLine + Environment.NewLine +
+                        "ရွေးထားတာ : " + (string.IsNullOrWhiteSpace(pickedEntry.Name) ? pickedEntry.Id : pickedEntry.Name) + Environment.NewLine +
+                        "ချိတ်ထားတာ: " + (string.IsNullOrWhiteSpace(model) ? "?" : model) +
+                        " (" + (string.IsNullOrWhiteSpace(fp.Codename) ? "?" : fp.Codename) + ")" + Environment.NewLine +
+                        "အကြောင်း   : " + pickSkip.Why + Environment.NewLine + Environment.NewLine +
+                        "→ Auto ရွေးပြီး ဆက်ပါ (ကျန်တဲ့ exploit ကို စမ်းမယ်)။",
+                        "Android Temp Root", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+            }
 
             // ရွေးထားတဲ့ model ≠ ချိတ်ထားတဲ့ဖုန်း → ရပ် (Auto = pickedEntry null → ကျော်)
             if (pickedEntry != null &&
@@ -250,16 +293,13 @@ namespace PMKUnlocker
 
             Log("═══ Android Temp Root · " + model + " (" + fp.Codename + ") · " + selectedAdbSerial + " ═══", Color.FromArgb(0, 180, 255));
             string ExploitName(ExploitEntry e) => string.IsNullOrWhiteSpace(e.Name) ? e.Id : e.Name;
-            if (profileFirst != null && exploitMatch != null &&
-                !string.Equals(exploitMatch.Id, profileFirst.Id, StringComparison.Ordinal))
-                Log("[i] GLK1 profile ready for " + fp.Kernel + " → " + ExploitName(exploitMatch) +
-                    " runs first (profile exploit goes as fallback)", Color.Cyan);
-            else if (profileFirst != null)
-                Log("[i] GLK1 profile ready for " + fp.Kernel + " → " + ExploitName(profileFirst) + " runs first", Color.Cyan);
-            else if (exploitMatches.Count > 1)
-                Log("[i] No GLK1 profile for " + fp.Kernel + " → " +
-                    (exploitMatch == null ? "no exploit" : ExploitName(exploitMatch)) +
-                    " runs first (profile exploit goes as fallback)", Color.Cyan);
+            foreach (var (skippedEntry, why) in skippedExploits)
+                Log("[i] skipped: " + ExploitName(skippedEntry) + " — " + why, Color.Gray);
+            if (runnable.Count > 1 && exploitMatch != null)
+                Log("[i] " + ExploitName(exploitMatch) + " runs first (manifest order) · fallback: " +
+                    string.Join(", ", runnable.Skip(1).Select(ExploitName)), Color.Cyan);
+            else if (exploitMatch != null)
+                Log("[i] " + ExploitName(exploitMatch) + " runs first (manifest order)", Color.Cyan);
             // ---- Device info — compact summary (detail တွေအတွက် Read Full Info) ----
             string sel = (await ExecuteCommandQuickAsync("adb.exe", "shell getenforce")).Trim();
             string blLocked = Prop("ro.boot.flash.locked");
@@ -402,13 +442,12 @@ namespace PMKUnlocker
                 if (hasRoot || moduleRootAfterExploit) rootExploit = exploitMatch;
             }
 
-            // Fallback — primary (DFRoot) မရရင် manifest ထဲက ကျန်တဲ့ matching exploit ကို ဆက် (GhostLock)
-            // profile မကိုက်ရင် TryKernelExploitAsync ကိုယ်တိုင် "No GLK1 profile" ပြီး abort လုပ်မယ်
+            // Fallback — manifest အစီအစဉ်အတိုင်း ကျန်တဲ့ runnable exploit ကို ဆက် (Gate ကြောင့် ကျန်ခဲ့တဲ့
+            // entry တွေကို ဒီမှာ ထည့်မစမ်းဘူး — သူတို့ရဲ့ အကြောင်းပြချက်ကို အပေါ်မှာ log ပြထားပြီး)
             if (!hasRoot && !moduleRootAfterExploit && !tempRootAborted && exploitMatch != null)
             {
-                foreach (ExploitEntry alt in KernelExploit.FindMatches(manifest, fp))
+                foreach (ExploitEntry alt in runnable.Skip(1))
                 {
-                    if (string.Equals(alt.Id, exploitMatch.Id, StringComparison.Ordinal)) continue;
                     if (tempRootAborted) break;
                     Log("[i] Fallback exploit: " + (string.IsNullOrWhiteSpace(alt.Name) ? alt.Id : alt.Name), Color.Cyan);
                     anyExploitRan = true;
