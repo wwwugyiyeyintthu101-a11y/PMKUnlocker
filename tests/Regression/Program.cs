@@ -565,6 +565,48 @@ try
             "Shipped patched-kernels.txt flags the bench firmware 5.15.194 with a remove_waiter() reason");
     }
 
+    // Temp-root packaging contract. ToolIntegrity refuses a packed file with no integrity entry, so the
+    // release gate and --self-check both pin exploits\; this suite guards the repo side of the same contract:
+    // the manifest the app loads, the payload it pushes, and the profile the exact-kernel lookup needs.
+    if (!File.Exists(Path.Combine(shippedExploits, "manifest.json")))
+    {
+        if (Environment.GetEnvironmentVariable("PMK_CI_ALLOW_MISSING_BUNDLED_TOOLS") == "1")
+            Skip("shipped temp-root manifest check (bundled-tools is not in the checkout)");
+        else
+            Check(false, "shipped temp-root manifest is present");
+    }
+    else
+    {
+        ExploitManifest shipped = KernelExploit.LoadManifest(Path.Combine(shippedExploits, "manifest.json"));
+        Check(shipped.Exploits.Any(e => e.Enabled && e.NeedsProfile && e.ExactProfile) &&
+              shipped.Exploits.Any(e => e.Enabled && string.Equals(e.RunMode, "apk", StringComparison.OrdinalIgnoreCase)),
+            "Shipped manifest keeps the exact-profile GhostLock entry and the APK DFRoot entry enabled");
+        Check(File.Exists(Path.Combine(shippedExploits, "payloads", "ghostlock", "ghostlock")),
+            "Shipped GhostLock payload exists where the manifest points");
+        string shippedProfiles = Path.Combine(shippedExploits, "profiles");
+        string[] shippedBins = Directory.Exists(shippedProfiles) ? Directory.GetFiles(shippedProfiles, "*.bin") : Array.Empty<string>();
+        Check(shippedBins.Length >= 80, "Shipped GLK1 profile set is complete (" + shippedBins.Length + " .bin)");
+        string verifiedList = Path.Combine(shippedProfiles, "verified.txt");
+        string[] verifiedReleases = File.Exists(verifiedList)
+            ? File.ReadAllLines(verifiedList)
+                .Select(l => l.Trim())
+                .Where(l => l.Length > 0 && l[0] != '#')
+                .Select(l => l.IndexOf('|') >= 0 ? l.Substring(0, l.IndexOf('|')).Trim() : l)
+                .Where(l => l.Length > 0)
+                .ToArray()
+            : Array.Empty<string>();
+        string[] unbacked = verifiedReleases
+            .Where(l => !File.Exists(Path.Combine(shippedProfiles, l + ".bin")))
+            .ToArray();
+        Check(unbacked.Length == 0,
+            "Every upstream-verified release has a GLK1 profile on disk (" + unbacked.Length + " missing)");
+        ExploitEntry ghost = shipped.Exploits.First(e => e.Enabled && e.NeedsProfile && e.ExactProfile);
+        Check(verifiedReleases.Length > 0 &&
+              KernelExploit.HasExactProfile(shippedExploits, ghost, verifiedReleases[0]) &&
+              !KernelExploit.HasExactProfile(shippedExploits, ghost, verifiedReleases[0] + "-extra"),
+            "Exact-profile lookup accepts the listed release and refuses a longer prefix");
+    }
+
     // Published fix floor — the gate must deny GhostLock at/above the branch floor, not only on the measured list
     Check(KernelExploit.GhostLockFixed("5.15.212-android13-8") &&
           KernelExploit.GhostLockFixed("6.6.140-android15") &&

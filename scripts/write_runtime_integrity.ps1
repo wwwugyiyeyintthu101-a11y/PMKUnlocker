@@ -56,6 +56,17 @@ foreach ($file in $mtkLock.files) {
         (Get-IntegrityHash $source) -ne $file.sha256) { throw "mtkclient file differs from lock: $($file.path)" }
     Add-SourceFile $source ('tools/mtkclient/' + $file.path)
 }
+# Temp-root payloads and GLK1 kernel profiles ship under exploits\ and ToolIntegrity checks them one file
+# at a time (the GhostLock payload before push, every profile before push). They are project files rather than
+# the approved bundled inventory, so they are pinned here and each packed copy is hash-checked as it packs.
+$exploitsRoot = Join-Path $SourceRoot 'exploits'
+if (Test-Path -LiteralPath $exploitsRoot) {
+    $exploitsPrefix = $exploitsRoot.TrimEnd('\','/') + [IO.Path]::DirectorySeparatorChar
+    foreach ($file in (Get-ChildItem -LiteralPath $exploitsRoot -Recurse -File -Force)) {
+        if (!$file.FullName.StartsWith($exploitsPrefix, [StringComparison]::OrdinalIgnoreCase)) { continue }
+        Add-SourceFile $file.FullName ('exploits/' + $file.FullName.Substring($exploitsPrefix.Length).Replace('\','/'))
+    }
+}
 $map = @($entries.Keys | Sort-Object | ForEach-Object { [ordered]@{ k = $_; h = $entries[$_] } })
 $json = ConvertTo-Json -InputObject $map -Depth 3
 [IO.File]::WriteAllText((Join-Path $OutputRoot 'integrity.json'), $json, [Text.UTF8Encoding]::new($false))

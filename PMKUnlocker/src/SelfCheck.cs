@@ -65,6 +65,7 @@ internal static class SelfCheck
 
         Integrity(report, root, Result);
         Tools(report, root, Result);
+        Exploits(report, Result);
         Catalogs(report, root, Result);
         Recipes(report, Result);
         Optional(report, root);
@@ -161,6 +162,91 @@ internal static class SelfCheck
         result("bundled tools", missing.Count == 0
             ? string.Join(", ", RequiredTools.Select(t => t.Name))
             : Summarize(missing) + " missing or unverified", missing.Count == 0);
+    }
+
+    /// <summary>Temp root is a second, independent packaging surface. The GhostLock payload and every GLK1
+    /// profile are refused by ToolIntegrity when the packed file has no entry in <c>integrity.json</c>, and a
+    /// profile only helps a kernel it was built for. Both failures are invisible until a phone is on the bench:
+    /// the list opens, the operator picks the model, and the run stops with a log line. Nothing else in the
+    /// package reads these paths before a device is attached, so the check belongs here.</summary>
+    private static void Exploits(List<string> report, Action<string, string, bool> result)
+    {
+        string root = Path.Combine(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar), "exploits");
+        string manifestPath = Path.Combine(root, "manifest.json");
+        if (!File.Exists(manifestPath))
+        {
+            result("temp root", "exploits/manifest.json is missing, so DFRoot/GhostLock cannot be selected", false);
+            return;
+        }
+
+        var bad = new List<string>();
+        int entries = 0, pinned = 0;
+        bool wantsProfiles = false;
+        try
+        {
+            ExploitManifest manifest = KernelExploit.LoadManifest(manifestPath);
+            foreach (ExploitEntry entry in manifest.Exploits.Where(e => e.Enabled))
+            {
+                entries++;
+                wantsProfiles |= entry.NeedsProfile;
+                if (!string.IsNullOrWhiteSpace(entry.Payload))
+                {
+                    try
+                    {
+                        ToolIntegrity.Verify(KernelExploit.PayloadFullPath(root, entry));
+                        pinned++;
+                    }
+                    catch (Exception ex)
+                    {
+                        bad.Add(entry.Id + " payload: " + ex.Message);
+                    }
+                }
+
+                foreach (ExploitPackage pkg in entry.Packages ?? Array.Empty<ExploitPackage>())
+                {
+                    try
+                    {
+                        KernelExploit.PackageFullPath(root, entry, pkg);
+                        pinned++;
+                    }
+                    catch (Exception ex)
+                    {
+                        bad.Add(entry.Id + " apk " + Path.GetFileName(pkg.Path ?? "") + ": " + ex.Message);
+                    }
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
+        {
+            result("temp root", "exploits/manifest.json could not be read: " + ex.Message, false);
+            return;
+        }
+
+        string profilesDir = Path.Combine(root, "profiles");
+        int profiles = Directory.Exists(profilesDir) ? Directory.GetFiles(profilesDir, "*.bin").Length : 0;
+        if (wantsProfiles && profiles == 0)
+            bad.Add("no GLK1 profiles in exploits/profiles");
+
+        // The upstream-verified list is the shop's claim about which kernels are proven; a release on it
+        // without its .bin is a claim the tool cannot honour.
+        string verified = Path.Combine(profilesDir, "verified.txt");
+        if (File.Exists(verified))
+        {
+            var unbacked = new List<string>();
+            foreach (string raw in File.ReadAllLines(verified))
+            {
+                string line = raw.Trim();
+                if (line.Length == 0 || line[0] == '#') continue;
+                int bar = line.IndexOf('|');
+                if (bar >= 0) line = line.Substring(0, bar).Trim();
+                if (line.Length > 0 && !File.Exists(Path.Combine(profilesDir, line + ".bin"))) unbacked.Add(line);
+            }
+            if (unbacked.Count > 0) bad.Add("verified releases without a profile: " + Summarize(unbacked));
+        }
+
+        result("temp root", bad.Count == 0
+            ? entries + " exploit(s), " + pinned + " pinned payload(s), " + profiles + " GLK1 profile(s)"
+            : Summarize(bad), bad.Count == 0);
     }
 
     private static void Catalogs(List<string> report, string root, Action<string, string, bool> result)

@@ -581,10 +581,22 @@ Log("[!] Provision settings not applied — Android 11+ may need temp root (Magi
                 string[] parts = p.Split('-');
                 return string.Join("-", parts.Take(3));
             }
-            static bool Ready(string root, ExploitEntry e) =>
-                File.Exists(KernelExploit.PayloadFullPath(root, e)) &&
-                e.Companions.All(c => string.IsNullOrWhiteSpace(c) ||
-                    File.Exists(KernelExploit.CompanionFullPath(root, e, c)));
+            // PayloadFullPath deliberately fails closed (missing file, missing integrity entry, path escaping the
+            // exploits folder). The model list must still open in that state and say "✗ payload မရှိ" — an
+            // exception here would close the dialog before the operator can read why.
+            static bool Ready(string root, ExploitEntry e)
+            {
+                try
+                {
+                    return File.Exists(KernelExploit.PayloadFullPath(root, e)) &&
+                           e.Companions.All(c => string.IsNullOrWhiteSpace(c) ||
+                               File.Exists(KernelExploit.CompanionFullPath(root, e, c)));
+                }
+                catch (Exception)
+                {
+                    return false;
+                }
+            }
 
             var labels = new List<string>();
             var map = new List<ExploitEntry>();
@@ -720,7 +732,7 @@ Log("[!] Provision settings not applied — Android 11+ may need temp root (Magi
             if (!Ready(exploitsRoot, picked))
             {
                 ConfirmDialog.Show("payload မရှိသေးဘူး — " + picked.Payload + Environment.NewLine + Environment.NewLine
-                                + "file ထည့်ပြီးမှ ထပ်စမ်းပါ (exploits\\SUPPORTED_MODELS.txt ကြည့်ပါ)။",
+                                + "file ထည့်ပြီးမှ ထပ်စမ်းပါ (exploits\\manifest.json နဲ့ exploits\\profiles\\ ကြည့်ပါ)။",
                     "Temp Root", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return (true, null);
             }

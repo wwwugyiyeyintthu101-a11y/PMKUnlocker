@@ -51,6 +51,11 @@ $required = @(
     'licenses/NOTICE-vendor-blobs.txt',
     'licenses/sources/PMKPotatoBridge/Program.cs', 'licenses/sources/PMKPotatoBridge/PMKPotatoBridge.csproj',
     'licenses/sources/PMKPotatoBridge/README.md', 'licenses/sources/mtkclient/README.txt',
+    # temp root: manifest + payloads + the GLK1 profile list ToolIntegrity checks one file at a time
+    'exploits/manifest.json', 'exploits/patched-kernels.txt', 'exploits/profiles/verified.txt',
+    'exploits/payloads/ghostlock/ghostlock',
+    'exploits/payloads/dfroot/DirtyFrag-v1.18-headless.apk',
+    'exploits/payloads/dfroot/KernelSU_v3.3.1.apk',
     # bundled license server (self-contained: coreclr.dll is what proves no runtime install is needed)
     'server/PMKLicenseServer.exe', 'server/PMKLicenseServer.dll', 'server/appsettings.json', 'server/coreclr.dll'
 )
@@ -64,6 +69,24 @@ foreach ($relative in $required) {
 if ($missingFiles.Count -gt 0) {
     throw ("Missing or empty release files ({0}): {1}" -f $missingFiles.Count, ($missingFiles -join ', '))
 }
+# Temp root fails closed: ToolIntegrity refuses a packed file that has no entry in integrity.json, so an
+# exploits\ file that is not pinned turns GhostLock/DFRoot into a button that only writes a log line. The
+# required list above catches a deleted file; this catches a deleted entry and a stale copy of the manifest.
+$exploitsOut = Join-Path $output 'exploits'
+$integrityOut = @{}
+foreach ($entry in (Get-Content -LiteralPath (Join-Path $output 'integrity.json') -Raw | ConvertFrom-Json)) {
+    if ($entry.k) { $integrityOut[$entry.k] = $entry.h }
+}
+$unpinned = @()
+foreach ($file in (Get-ChildItem -LiteralPath $exploitsOut -Recurse -File)) {
+    $rel = 'exploits/' + $file.FullName.Substring($exploitsOut.Length + 1).Replace('\', '/')
+    if (!$integrityOut.ContainsKey($rel)) { $unpinned += $rel }
+}
+if ($unpinned.Count -gt 0) {
+    throw ("Temp-root files with no integrity entry ({0}): {1}" -f $unpinned.Count, ($unpinned -join ', '))
+}
+$profileCount = @(Get-ChildItem -LiteralPath (Join-Path $exploitsOut 'profiles') -File -Filter '*.bin').Count
+if ($profileCount -lt 80) { throw "Only $profileCount GLK1 profile(s) packed (the shipped set has 82)" }
 $staleFiles = @()
 foreach ($relative in @('pmk_devices.json', 'pmk_qc_loaders.json', 'pmk_codenames.json', 'pmk_models.json')) {
     if ((Get-FileHash (Join-Path $root "PMKUnlocker/$relative")).Hash -ne

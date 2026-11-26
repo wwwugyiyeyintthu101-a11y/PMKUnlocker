@@ -70,7 +70,8 @@ reports the current state), and the optional Python/`edl.py` engine. `spd_dump.e
 bundled, so the SPD tab works on a fresh install.
 
 On the packaged folder itself, `PMKUnlocker.exe --self-check` re-hashes every packed file, resolves each
-required tool, parses the catalogs and audits any installed recipe — no phone, no window, exit 0 or 1. The app
+required tool, parses the catalogs, audits any installed recipe and checks the temp-root manifest,
+payloads and GLK1 profiles (`exploits\`) — no phone, no window, exit 0 or 1. The app
 manifest asks for administrator, so run it from an elevated shell (a non-elevated attempt is a SKIP).
 
 ## The bundled licence server
