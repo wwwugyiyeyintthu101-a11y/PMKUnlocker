@@ -2274,17 +2274,6 @@ Log("[!] Provision settings not applied — Android 11+ may need temp root (Magi
                             Log("[!] Install failed: " + label, Color.OrangeRed);
                             foreach (string raw in (insOut ?? "").Replace("\r", "").Split('\n'))
                                 if (raw.Trim().Length > 0) Log("    " + raw.Trim(), Color.OrangeRed);
-                            // The ROM refused every install attempt. DFRoot's own exploit class can run
-                            // inside app_process against the staged APK dex, which needs no package
-                            // manager at all; a failed probe simply falls through to the sideload path.
-                            if (ApkInstallPolicy.IsBlockedByRom(insOut) &&
-                                string.Equals(spec.Package, ui.Package, StringComparison.OrdinalIgnoreCase) &&
-                                !string.IsNullOrWhiteSpace(ex.RunnerDex))
-                            {
-                                (bool runnerRoot, double runnerSec) =
-                                    await TryAppProcessRunnerAsync(exploitsRoot, ex, local);
-                                if (runnerRoot) return (true, runnerSec);
-                            }
                             if (insOut.IndexOf("USER_RESTRICTED", StringComparison.OrdinalIgnoreCase) >= 0)
                             {
                                 Log("[i] MIUI/HyperOS 'Install via USB' ပိတ်ထားတယ် — Mi account မလိုဘဲ sideload နဲ့ တင်မယ်။",
