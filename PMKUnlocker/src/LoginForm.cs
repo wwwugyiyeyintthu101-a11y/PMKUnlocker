@@ -1,4 +1,5 @@
 #nullable disable
+using System.Drawing.Drawing2D;
 namespace PMKUnlocker;
 
 // PMK-style login — polished purple card design
@@ -41,13 +42,13 @@ public class LoginForm : Form
             var pill = new Rectangle(0, 1, 44, 22);
             // OFF must read as clearly OFF on the dark card: a light grey pill + white knob, not
             // near-invisible dark grey. ON = brand teal.
-            using (var bg = new SolidBrush(Checked ? Color.FromArgb(34, 211, 238) : Color.FromArgb(102, 112, 132)))
+            using (var bg = new SolidBrush(Checked ? Color.FromArgb(34, 197, 94) : Color.FromArgb(100, 116, 139)))
             {
                 g.FillEllipse(bg, pill.X, pill.Y, 22, 22);
                 g.FillEllipse(bg, pill.X + 22, pill.Y, 22, 22);
                 g.FillRectangle(bg, pill.X + 11, pill.Y, 22, 22);
             }
-            using (var rim = new Pen(Checked ? Color.FromArgb(8, 145, 178) : Color.FromArgb(150, 160, 178), 1.4f))
+            using (var rim = new Pen(Checked ? Color.FromArgb(21, 128, 61) : Color.FromArgb(148, 163, 184), 1.4f))
             {
                 g.DrawEllipse(rim, pill.X - 0.5f, pill.Y + 0.5f, 21, 21);
                 g.DrawEllipse(rim, pill.X + 21.5f, pill.Y + 0.5f, 21, 21);
@@ -85,6 +86,16 @@ public class LoginForm : Form
     private ProgressBar updBar;
     private bool btnHover;
     private int titleHover;
+    private Panel panelHero;
+    private System.Windows.Forms.Timer heroTimer;
+    private Bitmap heroBase;
+    private int heroTick;
+    private static readonly Font FBar = new Font("Segoe UI", 11.5f, FontStyle.Bold);
+    private static readonly Font FHero = new Font("Segoe UI Black", 46f, FontStyle.Bold);
+    private static readonly Font FHeroSub = new Font("Segoe UI Black", 21f, FontStyle.Bold);
+    private static readonly Font FCardHead = new Font("Segoe UI", 20f, FontStyle.Bold);
+    private static readonly Font FSmall2 = new Font("Segoe UI", 9f);
+    private static readonly Font FChip2 = new Font("Segoe UI", 8f, FontStyle.Bold);
 
     private static readonly Font FTitle = new Font("Segoe UI", 15f, FontStyle.Bold);
     private static readonly Font FHead  = new Font("Segoe UI", 16f, FontStyle.Bold);
@@ -173,8 +184,8 @@ public class LoginForm : Form
         SuspendLayout();
 
         Text = "PMK Mobile Tool [ PMK ] v" + UpdateChecker.CurrentVersion;
-        ClientSize = new Size(560, 540);
-        FormBorderStyle = FormBorderStyle.None;   // native title bar removed (custom title panel only)
+        ClientSize = new Size(1120, 700);
+        FormBorderStyle = FormBorderStyle.None;
         MaximizeBox = false;
         MinimizeBox = true;
         StartPosition = FormStartPosition.CenterScreen;
@@ -182,64 +193,9 @@ public class LoginForm : Form
         Font = new Font("Segoe UI", 9.5f);
         KeyPreview = true;
 
-        // ---- gradient title + app icon + version chip ----
-        panelTitle = new Panel { Dock = DockStyle.Top, Height = 64 };
-        panelTitle.Paint += (_, e) =>
-        {
-            var g = e.Graphics;
-            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            // flat dark header — the card carries the design, not a gradient wash
-            using (var lb = new SolidBrush(PageBg))
-                g.FillRectangle(lb, panelTitle.ClientRectangle);
-            using (var lp = new Pen(Color.FromArgb(28, 32, 40)))
-                g.DrawLine(lp, 0, panelTitle.Height - 1, panelTitle.Width, panelTitle.Height - 1);
-            // title text
-            TextRenderer.DrawText(g, "PMK Mobile Tool", FTitle,
-                new Rectangle(68, 6, 300, 52), Color.White,
-                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
-            // PMK logo tile
-            var tile = new Rectangle(18, 12, 40, 40);
-            using (var tl = new System.Drawing.Drawing2D.LinearGradientBrush(tile, Cyan, Color.FromArgb(8, 145, 178), 45f))
-                FillRounded(g, tl, tile, 10);
-            using (var tg = new System.Drawing.Drawing2D.LinearGradientBrush(
-                new Rectangle(tile.X, tile.Y, tile.Width, tile.Height),
-                Color.FromArgb(95, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), 90f))
-                FillRounded(g, tg, tile, 10);
-            using (var tp = new Pen(Color.FromArgb(130, 255, 255, 255), 1.2f))
-                DrawRounded(g, tp, tile, 10);
-            TextRenderer.DrawText(g, "PMK", FBdg, tile, Color.White,
-                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
-            using (var ip = new Pen(Color.FromArgb(70, 0, 0, 0), 1.1f))
-                DrawRounded(g, ip, new Rectangle(tile.X + 1, tile.Y + 2, tile.Width - 2, tile.Height - 3), 9);
-            string ver = "v" + UpdateChecker.CurrentVersion;
-            var chip = new Rectangle(panelTitle.Width - 166, 21, 58, 22);
-            using (var cb = new SolidBrush(Color.FromArgb(65, 255, 255, 255)))
-                FillRounded(g, cb, chip, 11);
-            TextRenderer.DrawText(g, ver, FChip, chip,
-                Color.FromArgb(240, 240, 255),
-                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
-            using (var cp = new Pen(Color.FromArgb(80, 255, 255, 255)))
-                DrawRounded(g, cp, chip, 11);
-            // custom window buttons (native title bar removed)
-            int bw = 44;
-            var minR = new Rectangle(panelTitle.Width - bw * 2, 0, bw, panelTitle.Height);
-            var closeR = new Rectangle(panelTitle.Width - bw, 0, bw, panelTitle.Height);
-            if (titleHover == 1)
-                using (var hb = new SolidBrush(Color.FromArgb(40, 255, 255, 255)))
-                    g.FillRectangle(hb, minR);
-            if (titleHover == 2)
-                using (var hb = new SolidBrush(Color.FromArgb(130, 225, 60, 70)))
-                    g.FillRectangle(hb, closeR);
-            int gcy = panelTitle.Height / 2;
-            using (var gpPen = new Pen(Color.White, 1.5f))
-            {
-                g.DrawLine(gpPen, minR.X + 16, gcy + 5, minR.X + 28, gcy + 5);
-                g.DrawLine(gpPen, closeR.X + 16, gcy - 6, closeR.X + 28, gcy + 6);
-                g.DrawLine(gpPen, closeR.X + 28, gcy - 6, closeR.X + 16, gcy + 6);
-            }
-        };
-
-        // custom title bar — drag + min/close (borderless)
+        // ---------------- title bar ----------------
+        panelTitle = new Panel { Dock = DockStyle.Top, Height = 56, BackColor = Color.FromArgb(9, 11, 16) };
+        panelTitle.Paint += (_, e) => PaintTitleBar(e.Graphics);
         panelTitle.MouseMove += (_, e) =>
         {
             int h = HitTitleButton(e.Location);
@@ -255,7 +211,7 @@ public class LoginForm : Form
             if (e.Button == MouseButtons.Left)
             {
                 ReleaseCapture();
-                SendMessage(Handle, 0xA1, 0x2, 0);   // HTCAPTION — window ကိုဆွဲရွှေ့
+                SendMessage(Handle, 0xA1, 0x2, 0);   // HTCAPTION — window drag
             }
         };
         panelTitle.MouseClick += (_, e) =>
@@ -265,220 +221,133 @@ public class LoginForm : Form
             else if (h == 1) WindowState = FormWindowState.Minimized;
         };
 
-        // ---- status bar ----
-        panelStatus = new Panel { Dock = DockStyle.Bottom, Height = 36, BackColor = StatusBg };
+        // ---------------- status bar ----------------
+        panelStatus = new Panel { Dock = DockStyle.Bottom, Height = 34, BackColor = Color.FromArgb(10, 13, 18) };
         panelStatus.Paint += (_, e) =>
         {
             var g = e.Graphics;
-            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            using var p = new Pen(Color.FromArgb(40, 34, 211, 238));
-            g.DrawLine(p, 0, 0, panelStatus.Width, 0);
-            // steady status dot (no blinking)
-            using (var dg = new SolidBrush(Color.FromArgb(55, 34, 211, 238)))
-                g.FillEllipse(dg, 5, 13, 10, 10);
-            using (var dd = new SolidBrush(Color.FromArgb(220, 34, 211, 238)))
-                g.FillEllipse(dd, 8, 16, 4, 4);
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            using (var line = new Pen(Color.FromArgb(30, 41, 55)))
+                g.DrawLine(line, 0, 0, panelStatus.Width, 0);
+            using (var glow = new SolidBrush(Color.FromArgb(45, 34, 197, 94)))
+                g.FillEllipse(glow, 6, 11, 12, 12);
+            using (var dot = new SolidBrush(Color.FromArgb(240, 74, 222, 128)))
+                g.FillEllipse(dot, 9, 14, 6, 6);
         };
         lblStatus = new Label
         {
             Dock = DockStyle.Fill,
             TextAlign = ContentAlignment.MiddleLeft,
-            Padding = new Padding(16, 0, 0, 0),
-            ForeColor = Color.FromArgb(224, 226, 252),
+            Padding = new Padding(24, 0, 0, 0),
+            ForeColor = Color.FromArgb(203, 213, 225),
             Text = "License sign-in — admin creates accounts",
             Font = new Font("Segoe UI", 9f)
         };
         panelStatus.Controls.Add(lblStatus);
+
         var serverSettings = new LinkLabel
         {
-            Text = "Server settings", Dock = DockStyle.Right, Width = 100,
-            TextAlign = ContentAlignment.MiddleCenter, LinkColor = Color.White
+            Text = "Server settings",
+            Dock = DockStyle.Right,
+            Width = 112,
+            TextAlign = ContentAlignment.MiddleCenter,
+            LinkColor = Color.FromArgb(147, 197, 253),
+            ActiveLinkColor = Color.White,
+            Font = new Font("Segoe UI", 9f)
         };
         serverSettings.LinkClicked += (_, _) =>
         {
-            if (!loading && LicenseSetup.Show(this)) lblStatus.Text = "License server configured — sign in";
+            if (!loading && LicenseSetup.Show(this))
+                lblStatus.Text = "License server configured — sign in";
         };
         panelStatus.Controls.Add(serverSettings);
 
-        // update download progress — status bar ညာဘက်မှာ (start hidden)
         updBar = new ProgressBar
         {
             Dock = DockStyle.Right,
             Width = 0,
-            Height = 14,
+            Height = 12,
             Style = ProgressBarStyle.Continuous,
             Visible = false
         };
-        var updSpacer = new Panel { Dock = DockStyle.Right, Width = 14, BackColor = StatusBg };
+        var updSpacer = new Panel { Dock = DockStyle.Right, Width = 14, BackColor = Color.FromArgb(10, 13, 18) };
         panelStatus.Controls.Add(updBar);
         panelStatus.Controls.Add(updSpacer);
 
-        // ---- body: bg gradient + glow blobs + card shadow ----
-        panelBody = new Panel
+        // ---------------- body ----------------
+        panelBody = new Panel { Dock = DockStyle.Fill, BackColor = PageBg };
+        panelBody.Paint += (_, e) => PaintBody(e.Graphics);
+
+        panelHero = new Panel { BackColor = Color.FromArgb(10, 12, 17) };
+        panelHero.Paint += (_, e) =>
         {
-            Dock = DockStyle.Fill,
-            BackColor = PageBg,
-            Padding = new Padding(30, 24, 30, 16)
-        };
-        panelBody.Paint += (_, e) =>
-        {
-            var g = e.Graphics;
-            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            using (var bg = new SolidBrush(PageBg))
-                g.FillRectangle(bg, panelBody.ClientRectangle);
-            // circuit-line decoration (DFT-style): sparse horizontal traces with endpoint nodes,
-            // teal at low alpha, deterministic so double-buffering redraws the same picture
-            int seed = 20261122;
-            var rnd = new Random(seed);
-            using (var trace = new Pen(Color.FromArgb(26, 34, 211, 238), 1f))
-            using (var node = new SolidBrush(Color.FromArgb(60, 34, 211, 238)))
+            if (panelHero.Width < 20 || panelHero.Height < 20) return;
+            if (heroBase == null || heroBase.Width != panelHero.Width || heroBase.Height != panelHero.Height)
             {
-                for (int i = 0; i < 26; i++)
-                {
-                    int yy = 18 + rnd.Next(Math.Max(1, panelBody.Height - 40));
-                    int x1 = rnd.Next(Math.Max(1, panelBody.Width / 3));
-                    int x2 = x1 + 60 + rnd.Next(Math.Max(1, panelBody.Width / 2));
-                    if (x2 > panelBody.Width - 14) x2 = panelBody.Width - 14;
-                    if (x2 <= x1 + 40) continue;
-                    int midX = x1 + (x2 - x1) / 3;
-                    g.DrawLine(trace, x1, yy, midX, yy);
-                    g.DrawLine(trace, x2, yy, midX, yy);
-                    g.DrawLine(trace, midX, yy, midX, yy + (rnd.Next(2) == 0 ? 14 : -14));
-                    g.FillEllipse(node, x1 - 2, yy - 2, 4, 4);
-                    g.FillEllipse(node, x2 - 2, yy - 2, 4, 4);
-                }
+                heroBase?.Dispose();
+                heroBase = RenderHeroBase(panelHero.Width, panelHero.Height);
             }
-            // subtle dot grid kept, dimmed
-            using (var db = new SolidBrush(Color.FromArgb(12, 255, 255, 255)))
-            {
-                for (int xx = 10; xx < panelBody.Width; xx += 24)
-                    for (int yy = 10; yy < panelBody.Height; yy += 24)
-                        g.FillEllipse(db, xx, yy, 2, 2);
-            }
-            // card drop shadow (deeper — raised plate)
-            var cr = panelCard.Bounds;
-            if (cr.Width > 4)
-            {
-                using var sp = new System.Drawing.Drawing2D.GraphicsPath();
-                AddRounded(sp, new Rectangle(cr.X - 3, cr.Y + 5, cr.Width + 6, cr.Height + 4), 18);
-                using var sb = new SolidBrush(Color.FromArgb(40, 0, 0, 0));
-                g.FillPath(sb, sp);
-            }
+            e.Graphics.DrawImageUnscaled(heroBase, 0, 0);
+            DrawMascot(e.Graphics, panelHero.Width / 2, 302);
         };
 
-        // rounded card — region cuts corners so bg gradient shows through
-        panelCard = new Panel
+        panelCard = new Panel { BackColor = Color.FromArgb(30, 58, 138) };
+        panelCard.Paint += (_, e) => PaintCard(e.Graphics);
+        panelCard.Resize += (_, _) =>
         {
-            Dock = DockStyle.Fill,
-            BackColor = CardBg
-        };
-        panelCard.Paint += (_, e) =>
-        {
-            var g = e.Graphics;
-            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            using (var lg = new System.Drawing.Drawing2D.LinearGradientBrush(
-                panelCard.ClientRectangle, Color.FromArgb(25, 28, 36), Color.FromArgb(21, 24, 31), 90f))
-                g.FillRectangle(lg, panelCard.ClientRectangle);
-            // giant PMK watermark (subtle — GDI+ honors alpha)
-            using (var wm = new SolidBrush(Color.FromArgb(8, 103, 232, 249)))
-            using (var sf = new StringFormat { Alignment = StringAlignment.Far, LineAlignment = StringAlignment.Far })
-                g.DrawString("PMK", FWm, wm, new RectangleF(0, panelCard.Height - 170, panelCard.Width - 24, 170), sf);
-            // soft static halo behind Sign In button
-            DrawGlow(g, new Rectangle(6, 284, 418, 74), Color.FromArgb(58, 34, 211, 238));
-            // PMK badge (glow + gradient tile)
-            var badge = new Rectangle(32, 22, 54, 54);
-            DrawGlow(g, new Rectangle(14, 4, 90, 90), Color.FromArgb(40, 34, 211, 238));
-            using (var bl = new System.Drawing.Drawing2D.LinearGradientBrush(badge, Cyan, Color.FromArgb(8, 145, 178), 45f))
-                FillRounded(g, bl, badge, 14);
-            using (var bg2 = new System.Drawing.Drawing2D.LinearGradientBrush(
-                new Rectangle(badge.X, badge.Y, badge.Width, badge.Height),
-                Color.FromArgb(95, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), 90f))
-                FillRounded(g, bg2, badge, 14);
-            using (var bp = new Pen(Color.FromArgb(150, 255, 255, 255), 1.3f))
-                DrawRounded(g, bp, badge, 14);
-            using (var ip2 = new Pen(Color.FromArgb(70, 0, 0, 0), 1.1f))
-                DrawRounded(g, ip2, new Rectangle(badge.X + 1, badge.Y + 2, badge.Width - 2, badge.Height - 3), 13);
-            TextRenderer.DrawText(g, "PMK", FBdg, badge, Color.White,
-                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
-            var rc = new Rectangle(0, 0, panelCard.Width - 1, panelCard.Height - 1);
-            using (var p = new Pen(Color.FromArgb(58, 66, 80), 1.4f))
-                DrawRounded(g, p, rc, 16);
-            using (var acc = new System.Drawing.Drawing2D.LinearGradientBrush(
-                new Rectangle(0, 0, panelCard.Width, 4), Accent, Cyan, 0f))
-                g.FillRectangle(acc, 0, 0, panelCard.Width, 4);
-            // gradient headline
-            using (var hp = new System.Drawing.Drawing2D.GraphicsPath())
-            {
-                hp.AddString("Welcome back", FHead.FontFamily, (int)FHead.Style, FHead.Size,
-                    new PointF(102, 24), StringFormat.GenericDefault);
-                g.TranslateTransform(1.5f, 2f);
-                using (var gh = new SolidBrush(Color.FromArgb(160, 8, 8, 26)))
-                    g.FillPath(gh, hp);
-                g.ResetTransform();
-                var hgb = hp.GetBounds();
-                using (var hb2 = new System.Drawing.Drawing2D.LinearGradientBrush(
-                    hgb, Color.White, Color.FromArgb(154, 235, 246), 12f))
-                    g.FillPath(hb2, hp);
-            }
-        };
-        panelCard.Resize += (_, _) => UpdateCardRegion();
-        void UpdateCardRegion()
-        {
-            if (panelCard.Width < 4 || panelCard.Height < 4) return;
-            var r = System.Drawing.Region.FromHrgn(
-                CreateRoundRectRgn(0, 0, panelCard.Width, panelCard.Height, 32, 32));
+            if (panelCard.Width < 8 || panelCard.Height < 8) return;
+            var r = Region.FromHrgn(CreateRoundRectRgn(0, 0, panelCard.Width, panelCard.Height, 48, 48));
             panelCard.Region?.Dispose();
             panelCard.Region = r;
-        }
+            panelCard.Invalidate();
+        };
 
-        // layout inside card (absolute but well spaced)
-        int left = 40;
-        int fieldW = 456;   // window 560 wide - 2×40 margins, fields stretch with it
+        // ---------------- card controls ----------------
+        int left = 30;
+        int fieldW = 380;
 
         var lblSub = new Label
         {
-            Text = "Sign in to continue to PMK Mobile Tool",
-            Location = new Point(left + 70, 56),
+            Text = "Welcome back — sign in to continue",
+            Location = new Point(left, 64),
             AutoSize = true,
-            ForeColor = Color.FromArgb(190, 202, 216),
+            ForeColor = Color.FromArgb(214, 226, 255),
             Font = new Font("Segoe UI", 9.5f)
         };
 
         var lblEmail = new Label
         {
-            Text = "EMAIL ID",
-            Location = new Point(left, 106),
+            Text = "EMAIL",
+            Location = new Point(left, 102),
             AutoSize = true,
-            ForeColor = Color.FromArgb(198, 208, 222),
+            ForeColor = Color.FromArgb(214, 226, 255),
             Font = FLbl
         };
-        txtEmail = MakeField(left, 128, fieldW, 42, "user@gmail.com", out var emailWrap);
+        txtEmail = MakeField(left, 122, fieldW, 44, "user@gmail.com", out var emailWrap);
 
         var lblPass = new Label
         {
             Text = "PASSWORD",
-            Location = new Point(left, 188),
+            Location = new Point(left, 180),
             AutoSize = true,
-            ForeColor = Color.FromArgb(198, 208, 222),
+            ForeColor = Color.FromArgb(214, 226, 255),
             Font = FLbl
         };
-        txtPassword = MakeField(left, 210, fieldW - 78, 42, PasswordPlaceholder, out var passWrap);
-        // Placeholder ကို ဖတ်နိုင်အောင် ထားမယ် — စာရိုက်တာနဲ့ mask ပြန်တပ် (dots ကို သိမ်းထားတဲ့
-        // password လို့ မထင်ရအောင်)
+        txtPassword = MakeField(left, 200, fieldW - 74, 44, PasswordPlaceholder, out var passWrap);
+        // Placeholder ကို ဖတ်နိုင်အောင် ထားမယ် — စာရိုက်တာနဲ့ mask ပြန်တပ်
         txtPassword.UseSystemPasswordChar = false;
 
         var chkShow = new CheckBox
         {
             Text = "Show",
-            Location = new Point(left + fieldW - 70, 222),
+            Location = new Point(left + fieldW - 60, 212),
             AutoSize = true,
-            ForeColor = TextMuted,
+            ForeColor = Color.FromArgb(219, 234, 254),
             Font = new Font("Segoe UI", 9f),
             Cursor = Cursors.Hand
         };
         chkShow.CheckedChanged += (_, _) =>
             txtPassword.UseSystemPasswordChar = !chkShow.Checked && txtPassword.Text != PasswordPlaceholder;
-        // MakeField က placeholder ကို focus မှာ ရှင်းပြီး blur မှာ ပြန်ထည့်တယ် — အဲဒီနောက်မှ mask ချိန်
         txtPassword.GotFocus += (_, _) =>
             txtPassword.UseSystemPasswordChar = !chkShow.Checked;
         txtPassword.LostFocus += (_, _) =>
@@ -486,20 +355,19 @@ public class LoginForm : Form
 
         chkRemember = new ToggleSwitch
         {
-            Location = new Point(left, 264),
+            Location = new Point(left, 256),
             Size = new Size(150, 24),
-            ForeColor = TextDark,
+            ForeColor = Color.White,
             Checked = false
         };
 
-        // password မေ့ရင် reset link (email) — server SMTP / admin link နဲ့
         lnkForgot = new LinkLabel
         {
             Text = "Forgot password?",
-            Location = new Point(left + fieldW - 112, 266),
+            Location = new Point(left + fieldW - 116, 258),
             AutoSize = true,
-            LinkColor = AccentDark,
-            ActiveLinkColor = Accent,
+            LinkColor = Color.FromArgb(187, 247, 208),
+            ActiveLinkColor = Color.White,
             Font = new Font("Segoe UI", 9f),
             Cursor = Cursors.Hand
         };
@@ -510,13 +378,12 @@ public class LoginForm : Form
             new PasswordResetForm(mail).ShowDialog(this);
         };
 
-        // gradient rounded Login
         btnLogin = new Button
         {
-            Location = new Point(left, 298),
-            Size = new Size(fieldW, 46),
+            Location = new Point(left, 292),
+            Size = new Size(fieldW, 48),
             FlatStyle = FlatStyle.Flat,
-            BackColor = Accent,
+            BackColor = Color.FromArgb(22, 163, 74),
             ForeColor = Color.White,
             Font = FBtn,
             Cursor = Cursors.Hand,
@@ -524,44 +391,30 @@ public class LoginForm : Form
         };
         btnLogin.FlatAppearance.BorderSize = 0;
         btnLogin.Click += async (_, _) => await OnLoginAsync();
-        btnLogin.Region = System.Drawing.Region.FromHrgn(
-            CreateRoundRectRgn(0, 0, fieldW, 46, 24, 24));
+        btnLogin.Region = Region.FromHrgn(CreateRoundRectRgn(0, 0, fieldW, 48, 30, 30));
         btnLogin.Paint += (_, e) =>
         {
             var g = e.Graphics;
-            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
             var rc = new Rectangle(0, 0, btnLogin.Width - 1, btnLogin.Height - 1);
-            Color c1, c2, bd;
-            // DFT Pro look — flat dark plate with the teal outline; the accent lives on the border,
-            // not the fill ("Check Account" style).
-            if (!btnLogin.Enabled)
-            {
-                c1 = Color.FromArgb(38, 43, 54); c2 = Color.FromArgb(34, 38, 48); bd = Color.FromArgb(64, 72, 88);
-            }
-            else if (btnHover)
-            {
-                c1 = Color.FromArgb(22, 30, 38); c2 = Color.FromArgb(18, 26, 33); bd = Color.FromArgb(103, 232, 249);
-            }
-            else
-            {
-                c1 = Color.FromArgb(28, 32, 40); c2 = Color.FromArgb(24, 28, 36); bd = Color.FromArgb(34, 211, 238);
-            }
-            using (var lg = new System.Drawing.Drawing2D.LinearGradientBrush(
-                btnLogin.ClientRectangle, c1, c2, 90f))
-                g.FillRectangle(lg, btnLogin.ClientRectangle);
-            using (var gl = new System.Drawing.Drawing2D.LinearGradientBrush(
-                new Rectangle(0, 0, btnLogin.Width, 20), Color.FromArgb(18, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), 90f))
-                g.FillRectangle(gl, 2, 2, btnLogin.Width - 4, 18);
-            // 3D: dark bottom band (lifted look)
-            using (var shd = new System.Drawing.Drawing2D.LinearGradientBrush(
-                new Rectangle(0, btnLogin.Height - 16, btnLogin.Width, 16), Color.FromArgb(0, 0, 0, 0), Color.FromArgb(85, 0, 0, 0), 90f))
-                g.FillRectangle(shd, 2, btnLogin.Height - 16, btnLogin.Width - 4, 13);
-            using (var p = new Pen(bd, 1.3f))
-                DrawRounded(g, p, rc, 12);
+            Color c1, c2;
+            if (!btnLogin.Enabled) { c1 = Color.FromArgb(71, 85, 105); c2 = Color.FromArgb(51, 65, 85); }
+            else if (btnHover) { c1 = Color.FromArgb(74, 222, 128); c2 = Color.FromArgb(21, 128, 61); }
+            else { c1 = Color.FromArgb(52, 211, 153); c2 = Color.FromArgb(5, 150, 105); }
+            using (var glow = new SolidBrush(Color.FromArgb(btnHover ? 90 : 55, 16, 185, 129)))
+                FillRounded(g, glow, new Rectangle(4, 5, btnLogin.Width - 8, btnLogin.Height - 7), 16);
+            using (var lg = new LinearGradientBrush(btnLogin.ClientRectangle, c1, c2, 90f))
+                FillRounded(g, lg, rc, 14);
+            using (var shine = new LinearGradientBrush(new Rectangle(0, 0, btnLogin.Width, 20),
+                Color.FromArgb(70, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), 90f))
+                FillRounded(g, shine, new Rectangle(3, 3, btnLogin.Width - 6, 18), 12);
+            using (var p = new Pen(Color.FromArgb(90, 255, 255, 255), 1.2f))
+                DrawRounded(g, p, rc, 14);
+
             if (loading)
             {
                 var c = btnLogin.ClientRectangle;
-                int cx = c.Width / 2, cy = c.Height / 2 - 3;
+                int cx = c.Width / 2, cy = c.Height / 2 - 4;
                 for (int i = 0; i < 3; i++)
                 {
                     int phase = (loadFrames + i) % 3;
@@ -593,17 +446,18 @@ public class LoginForm : Form
         FormClosed += (_, _) =>
         {
             loadTimer.Stop(); loadTimer.Dispose();
+            heroTimer?.Stop(); heroTimer?.Dispose();
         };
 
         // Register link
         lnkRegister = new LinkLabel
         {
             Text = "Account မရှိသေးပါ — Register Here",
-            Location = new Point(left, 362),
+            Location = new Point(left, 358),
             AutoSize = true,
-            LinkColor = AccentDark,
-            ActiveLinkColor = Accent,
-            ForeColor = TextMuted,
+            LinkColor = Color.FromArgb(187, 247, 208),
+            ActiveLinkColor = Color.White,
+            ForeColor = Color.FromArgb(219, 234, 254),
             Font = new Font("Segoe UI", 9.5f),
             Cursor = Cursors.Hand
         };
@@ -619,22 +473,22 @@ public class LoginForm : Form
             chkRemember, lnkForgot, btnLogin,
             lnkRegister
         });
+
+        panelBody.Controls.Add(panelHero);
         panelBody.Controls.Add(panelCard);
 
-        // Prefill remember-me: email + (နောက် version မှာ သိမ်းထားတယ်ဆိုရင်) password blob + prefill password
+        // Prefill remember-me
         if (LocalLogin.TryRemembered(out string saved, out string savedSecret, out bool savedIsToken))
         {
             if (!string.IsNullOrEmpty(saved)) txtEmail.Text = saved;
             if (!savedIsToken && !string.IsNullOrEmpty(savedSecret))
             {
-                // legacy password blob — prefill
                 txtPassword.Text = savedSecret;
                 txtPassword.UseSystemPasswordChar = true;
                 chkRemember.Checked = true;
             }
             else
             {
-                // token mode — startup မှာ auto-login မလုပ်တော့ (login screen အမြဲပြ), password က prefill file က
                 chkRemember.Checked = true;
             }
         }
@@ -653,14 +507,17 @@ public class LoginForm : Form
             string emailOnly = LocalLogin.SavedEmail() ?? "";
             if (!string.IsNullOrEmpty(emailOnly)) txtEmail.Text = emailOnly;
         }
+        if (!string.IsNullOrEmpty(txtEmail.Text))
+        {
+            txtEmail.SelectionStart = txtEmail.TextLength;
+            txtEmail.SelectionLength = 0;
+        }
 
-        // GDI+ alpha primitives (the 360-dot grid, the glow blobs, the card shadow, the gradients) drawn straight
-        // onto a window DC make GDI+ allocate and composite a full-surface blend buffer PER PRIMITIVE. Measured on
-        // this card: the dot grid alone cost 4,750 ms — that, not the tool's startup work, was "ဖွင့်ဖွင့်ချင်း လေးနေတာ"
-        // (process entry → login shown is 203 ms). Buffering the panel puts the identical drawing on a 32bpp ARGB
-        // bitmap, where alpha blending is native, so the same paint runs in milliseconds.
+        // Double-buffer every custom-painted surface: the alpha-heavy GDI+ work (dot grid, glow, gradients)
+        // composites natively on the 32bpp ARGB back buffer instead of allocating a blend buffer per primitive.
         SetDoubleBuffered(panelBody);
         SetDoubleBuffered(panelCard);
+        SetDoubleBuffered(panelHero);
         SetDoubleBuffered(panelTitle);
         SetDoubleBuffered(panelStatus);
 
@@ -669,10 +526,267 @@ public class LoginForm : Form
         Controls.Add(panelStatus);
 
         AcceptButton = btnLogin;
+
+        void LayoutBody()
+        {
+            if (panelBody.Width < 240) return;
+            int h = Math.Max(430, panelBody.Height - 44);
+            panelHero.Bounds = new Rectangle(26, 22, 600, h);
+            panelCard.Bounds = new Rectangle(panelBody.Width - 466, 22, 440, h);
+            panelBody.Invalidate();
+        }
+
+        panelBody.Resize += (_, _) => LayoutBody();
+
+        heroTimer = new System.Windows.Forms.Timer { Interval = 60 };
+        heroTimer.Tick += (_, _) =>
+        {
+            heroTick++;
+            panelHero.Invalidate();
+        };
+        heroTimer.Start();
+
         ResumeLayout(false);
         PerformLayout();
-        UpdateCardRegion();
+        LayoutBody();
     }
+
+    // ---------------- custom paint ----------------
+
+    private void PaintTitleBar(Graphics g)
+    {
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        using (var bg = new SolidBrush(Color.FromArgb(9, 11, 16)))
+            g.FillRectangle(bg, panelTitle.ClientRectangle);
+        using (var line = new Pen(Color.FromArgb(26, 34, 46)))
+            g.DrawLine(line, 0, panelTitle.Height - 1, panelTitle.Width, panelTitle.Height - 1);
+
+        var tile = new Rectangle(18, 11, 34, 34);
+        using (var tl = new LinearGradientBrush(tile, Color.FromArgb(59, 130, 246), Color.FromArgb(29, 78, 216), 45f))
+            FillRounded(g, tl, tile, 9);
+        using (var tp = new Pen(Color.FromArgb(140, 255, 255, 255), 1.2f))
+            DrawRounded(g, tp, tile, 9);
+        TextRenderer.DrawText(g, "PMK", FChip, tile, Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+
+        TextRenderer.DrawText(g, "PMK Mobile Tool", FBar, new Point(62, 9), Color.White, TextFormatFlags.Left | TextFormatFlags.NoPadding);
+        TextRenderer.DrawText(g, "unlock · flash · root", FSmall2, new Point(63, 31), Color.FromArgb(120, 140, 165), TextFormatFlags.Left | TextFormatFlags.NoPadding);
+
+        string ver = "v" + UpdateChecker.CurrentVersion;
+        var vs = TextRenderer.MeasureText(ver, FChip);
+        var chip = new Rectangle(panelTitle.Width - 176 - vs.Width - 20, 16, vs.Width + 20, 24);
+        using (var cb = new SolidBrush(Color.FromArgb(28, 59, 130, 246)))
+            FillRounded(g, cb, chip, 12);
+        using (var cp = new Pen(Color.FromArgb(90, 96, 165, 250)))
+            DrawRounded(g, cp, chip, 12);
+        TextRenderer.DrawText(g, ver, FChip, chip, Color.FromArgb(191, 219, 254), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+
+        int bw = 44;
+        var minR = new Rectangle(panelTitle.Width - bw * 2, 0, bw, panelTitle.Height);
+        var closeR = new Rectangle(panelTitle.Width - bw, 0, bw, panelTitle.Height);
+        if (titleHover == 1)
+            using (var hb = new SolidBrush(Color.FromArgb(36, 255, 255, 255)))
+                g.FillRectangle(hb, minR);
+        if (titleHover == 2)
+            using (var hb = new SolidBrush(Color.FromArgb(170, 220, 38, 38)))
+                g.FillRectangle(hb, closeR);
+        int gcy = panelTitle.Height / 2;
+        using (var gp = new Pen(Color.White, 1.5f))
+        {
+            g.DrawLine(gp, minR.X + 16, gcy + 5, minR.X + 28, gcy + 5);
+            g.DrawLine(gp, closeR.X + 16, gcy - 6, closeR.X + 28, gcy + 6);
+            g.DrawLine(gp, closeR.X + 28, gcy - 6, closeR.X + 16, gcy + 6);
+        }
+    }
+
+    private void PaintBody(Graphics g)
+    {
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        using (var bg = new SolidBrush(Color.FromArgb(10, 12, 17)))
+            g.FillRectangle(bg, panelBody.ClientRectangle);
+        using (var dots = new SolidBrush(Color.FromArgb(16, 148, 163, 184)))
+            for (int xx = 10; xx < panelBody.Width; xx += 30)
+                for (int yy = 10; yy < panelBody.Height; yy += 30)
+                    g.FillRectangle(dots, xx, yy, 1, 1);
+        if (panelHero.Width > 0)
+            DrawGlow(g, new Rectangle(panelHero.Left - 120, panelHero.Top + 50, panelHero.Width + 240, 480), Color.FromArgb(38, 37, 99, 235));
+        if (panelCard.Width > 0)
+            DrawGlow(g, new Rectangle(panelCard.Left - 90, panelCard.Top + 40, panelCard.Width + 180, 500), Color.FromArgb(22, 16, 185, 129));
+    }
+
+    private void PaintCard(Graphics g)
+    {
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        using (var lg = new LinearGradientBrush(panelCard.ClientRectangle,
+            Color.FromArgb(37, 99, 235), Color.FromArgb(30, 58, 138), 90f))
+            g.FillRectangle(lg, panelCard.ClientRectangle);
+        using (var c1 = new SolidBrush(Color.FromArgb(30, 255, 255, 255)))
+            g.FillEllipse(c1, panelCard.Width - 130, -70, 240, 240);
+        using (var c2 = new SolidBrush(Color.FromArgb(20, 255, 255, 255)))
+            g.FillEllipse(c2, -90, panelCard.Height - 110, 230, 230);
+
+        TextRenderer.DrawText(g, registerMode ? "Create account" : "Sign in", FCardHead,
+            new Point(30, 20), Color.White, TextFormatFlags.Left | TextFormatFlags.NoPadding);
+        using (var accent = new SolidBrush(Color.FromArgb(74, 222, 128)))
+            FillRounded(g, accent, new Rectangle(14, 26, 4, 22), 2);
+
+        TextRenderer.DrawText(g, "PMK Mobile Tool  ·  v" + UpdateChecker.CurrentVersion, FSmall2,
+            new Point(30, panelCard.Height - 32), Color.FromArgb(140, 219, 234, 254),
+            TextFormatFlags.Left | TextFormatFlags.NoPadding);
+
+        using (var p = new Pen(Color.FromArgb(95, 255, 255, 255), 1.3f))
+            DrawRounded(g, p, new Rectangle(0, 0, panelCard.Width - 1, panelCard.Height - 1), 24);
+    }
+
+    private Bitmap RenderHeroBase(int w, int h)
+    {
+        var bmp = new Bitmap(w, h);
+        using var g = Graphics.FromImage(bmp);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+        using (var bg = new SolidBrush(Color.FromArgb(10, 12, 17)))
+            g.FillRectangle(bg, 0, 0, w, h);
+
+        DrawOutlinedText(g, "PMK", FHero, new RectangleF(2, 0, w - 12, 92),
+            Color.FromArgb(255, 228, 94), Color.FromArgb(245, 158, 11), Color.FromArgb(30, 64, 175), 7f);
+        DrawOutlinedText(g, "MOBILE TOOL", FHeroSub, new RectangleF(5, 92, w - 20, 46),
+            Color.FromArgb(255, 241, 168), Color.FromArgb(234, 179, 8), Color.FromArgb(30, 64, 175), 5f);
+        TextRenderer.DrawText(g, "Unlock · Flash · Root · FRP — one tool, every phone", FSmall2,
+            new Point(6, 144), Color.FromArgb(148, 172, 205), TextFormatFlags.Left | TextFormatFlags.NoPadding);
+
+        var video = new Rectangle(6, 176, w - 12, 316);
+        using (var sh = new SolidBrush(Color.FromArgb(90, 0, 0, 0)))
+            FillRounded(g, sh, new Rectangle(video.X + 2, video.Y + 10, video.Width, video.Height), 24);
+        using (var vb = new LinearGradientBrush(video, Color.FromArgb(56, 88, 246), Color.FromArgb(26, 34, 140), 90f))
+            FillRounded(g, vb, video, 24);
+        using (var vp = new Pen(Color.FromArgb(90, 255, 255, 255), 1.4f))
+            DrawRounded(g, vp, video, 24);
+
+        var pill = new Rectangle(video.X + 18, video.Y + 16, 126, 26);
+        using (var pb = new SolidBrush(Color.FromArgb(46, 255, 255, 255)))
+            FillRounded(g, pb, pill, 13);
+        using (var dot = new SolidBrush(Color.FromArgb(74, 222, 128)))
+            g.FillEllipse(dot, pill.X + 12, pill.Y + 10, 6, 6);
+        TextRenderer.DrawText(g, "TEMP ROOT", FChip2,
+            new Rectangle(pill.X + 24, pill.Y, pill.Width - 24, pill.Height), Color.White,
+            TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+
+        TextRenderer.DrawText(g, "DFRoot · GhostLock · SPD/MTK · FRP", FSmall2,
+            new Rectangle(video.X + 18, video.Bottom - 38, video.Width - 36, 24),
+            Color.FromArgb(205, 222, 255), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+
+        string[] chips = { "ROOT 1", "ROOT 2", "PAC FLASH", "FRP" };
+        int cxp = 6;
+        foreach (var c in chips)
+        {
+            var sz = TextRenderer.MeasureText(c, FChip2);
+            var r = new Rectangle(cxp, video.Bottom + 20, sz.Width + 22, 26);
+            using (var cb = new SolidBrush(Color.FromArgb(26, 96, 165, 250)))
+                FillRounded(g, cb, r, 13);
+            using (var cp = new Pen(Color.FromArgb(70, 147, 197, 253)))
+                DrawRounded(g, cp, r, 13);
+            TextRenderer.DrawText(g, c, FChip2, r, Color.FromArgb(191, 219, 254),
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            cxp = r.Right + 8;
+        }
+        return bmp;
+    }
+
+    private void DrawMascot(Graphics g, int cx, int cy)
+    {
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        float bob = (float)Math.Sin(heroTick / 9.0) * 6f;
+        int y = cy + (int)bob;
+
+        using (var sh = new SolidBrush(Color.FromArgb(70, 0, 0, 0)))
+            g.FillEllipse(sh, cx - 66, y + 96, 132, 20);
+
+        using (var ring = new Pen(Color.FromArgb(70, 191, 219, 254), 2.5f))
+            g.DrawEllipse(ring, cx - 78, y - 74, 156, 156);
+
+        using (var leg = new SolidBrush(Color.FromArgb(219, 234, 254)))
+        {
+            FillRounded(g, leg, new Rectangle(cx - 30, y + 74, 22, 26), 10);
+            FillRounded(g, leg, new Rectangle(cx + 8, y + 74, 22, 26), 10);
+        }
+        using (var arm = new SolidBrush(Color.FromArgb(203, 213, 225)))
+        {
+            FillRounded(g, arm, new Rectangle(cx - 62, y + 2, 18, 56), 9);
+            FillRounded(g, arm, new Rectangle(cx + 44, y + 2, 18, 56), 9);
+        }
+
+        var body = new Rectangle(cx - 44, y - 6, 88, 88);
+        using (var bb = new LinearGradientBrush(body, Color.FromArgb(248, 250, 252), Color.FromArgb(148, 163, 184), 90f))
+            FillRounded(g, bb, body, 26);
+
+        var chest = new Rectangle(cx - 30, y + 12, 60, 38);
+        using (var cb = new SolidBrush(Color.FromArgb(15, 23, 42)))
+            FillRounded(g, cb, chest, 12);
+        using (var led = new SolidBrush(Color.FromArgb(74, 222, 128)))
+            g.FillEllipse(led, chest.X + 12, chest.Y + 15, 8, 8);
+        using (var txt = new SolidBrush(Color.FromArgb(147, 197, 253)))
+            g.DrawString("PMK", FChip2, txt, new PointF(chest.X + 26, chest.Y + 10));
+
+        var head = new Rectangle(cx - 36, y - 70, 72, 60);
+        using (var hb = new LinearGradientBrush(head, Color.FromArgb(248, 250, 252), Color.FromArgb(186, 200, 220), 90f))
+            FillRounded(g, hb, head, 20);
+
+        var visor = new Rectangle(cx - 28, y - 58, 56, 32);
+        using (var vb = new SolidBrush(Color.FromArgb(9, 14, 24)))
+            FillRounded(g, vb, visor, 12);
+
+        bool blink = (heroTick % 96) < 6;
+        if (blink)
+        {
+            using var bp = new Pen(Color.FromArgb(74, 222, 128), 2f);
+            g.DrawLine(bp, visor.X + 12, visor.Y + 16, visor.X + 20, visor.Y + 16);
+            g.DrawLine(bp, visor.X + 36, visor.Y + 16, visor.X + 44, visor.Y + 16);
+        }
+        else
+        {
+            using (var eyeGlow = new SolidBrush(Color.FromArgb(60, 74, 222, 128)))
+            {
+                g.FillEllipse(eyeGlow, visor.X + 8, visor.Y + 11, 14, 14);
+                g.FillEllipse(eyeGlow, visor.X + 34, visor.Y + 11, 14, 14);
+            }
+            using (var eye = new SolidBrush(Color.FromArgb(134, 239, 172)))
+            {
+                g.FillEllipse(eye, visor.X + 11, visor.Y + 14, 8, 8);
+                g.FillEllipse(eye, visor.X + 37, visor.Y + 14, 8, 8);
+            }
+        }
+
+        using (var ap = new Pen(Color.FromArgb(203, 213, 225), 2f))
+            g.DrawLine(ap, cx, y - 70, cx, y - 86);
+        using (var ad = new SolidBrush(Color.FromArgb(96, 165, 250)))
+            g.FillEllipse(ad, cx - 5, y - 96, 10, 10);
+
+        float t = heroTick / 12f;
+        DrawCube(g, cx + 118, y - 30 + (int)(Math.Sin(t) * 8), 18, Color.FromArgb(120, 191, 219, 254));
+        DrawCube(g, cx - 130, y + 10 + (int)(Math.Cos(t * 0.9) * 10), 14, Color.FromArgb(100, 147, 197, 253));
+    }
+
+    private static void DrawCube(Graphics g, int x, int y, int s, Color c)
+    {
+        var pts = new[] { new Point(x + s / 2, y), new Point(x + s, y + s / 2), new Point(x + s / 2, y + s), new Point(x, y + s / 2) };
+        using var b = new SolidBrush(Color.FromArgb(c.A, c));
+        g.FillPolygon(b, pts);
+        using var p = new Pen(Color.FromArgb(180, 255, 255, 255), 1f);
+        g.DrawPolygon(p, pts);
+    }
+
+    private static void DrawOutlinedText(Graphics g, string text, Font font, RectangleF rect,
+        Color top, Color bottom, Color outline, float width)
+    {
+        using var path = new GraphicsPath();
+        float em = font.SizeInPoints * g.DpiY / 72f;
+        using var sf = new StringFormat { Alignment = StringAlignment.Near, LineAlignment = StringAlignment.Near };
+        path.AddString(text, font.FontFamily, (int)font.Style, em, rect, sf);
+        using (var pen = new Pen(outline, width) { LineJoin = LineJoin.Round })
+            g.DrawPath(pen, path);
+        using var lg = new LinearGradientBrush(rect, top, bottom, 90f);
+        g.FillPath(lg, path);
+    }
+
 
     // WinForms Panel paints double-buffered=false by default; Control.DoubleBuffered is protected, so the repo's
     // existing reflection setter is reused rather than subclassing every panel here.
@@ -735,7 +849,7 @@ public class LoginForm : Form
         {
             Location = new Point(x, y),
             Size = new Size(w, h),
-            BackColor = InputBg,
+            BackColor = Color.White,
             Padding = new Padding(18, 8, 14, 2)   // left-aligned edit text, DFT-style
         };
         SetDoubleBuffered(wrap);
@@ -745,24 +859,24 @@ public class LoginForm : Form
             Dock = DockStyle.Fill,
             BorderStyle = BorderStyle.None,
             Font = new Font("Segoe UI", 11.5f),
-            BackColor = InputBg,
-            ForeColor = TextDark,
+            BackColor = Color.White,
+            ForeColor = Color.FromArgb(15, 23, 42),
             MaxLength = 120,
             TextAlign = HorizontalAlignment.Left,
             Text = placeholder
         };
-        tb.ForeColor = Color.FromArgb(132, 152, 166);
+        tb.ForeColor = Color.FromArgb(100, 116, 139);
         tb.GotFocus += (_, _) =>
         {
             wrap.Tag = true;
             wrap.Invalidate();
-            if (tb.Text == placeholder) { tb.Text = ""; tb.ForeColor = TextDark; }
+            if (tb.Text == placeholder) { tb.Text = ""; tb.ForeColor = Color.FromArgb(15, 23, 42); }
         };
         tb.LostFocus += (_, _) =>
         {
             wrap.Tag = false;
             wrap.Invalidate();
-            if (string.IsNullOrWhiteSpace(tb.Text)) { tb.Text = placeholder; tb.ForeColor = Color.FromArgb(132, 152, 166); }
+            if (string.IsNullOrWhiteSpace(tb.Text)) { tb.Text = placeholder; tb.ForeColor = Color.FromArgb(100, 116, 139); }
         };
         wrap.Paint += (_, e) =>
         {
@@ -771,18 +885,14 @@ public class LoginForm : Form
             bool on = wrap.Tag is true;
             if (on)
             {
-                using var glow = new Pen(Color.FromArgb(45, 34, 211, 238), 5f);
+                using var glow = new Pen(Color.FromArgb(70, 34, 197, 94), 5f);
                 DrawRounded(g, glow, new Rectangle(2, 2, wrap.Width - 5, wrap.Height - 5), 12);
             }
-            using var p = new Pen(on ? Cyan : Color.FromArgb(56, 64, 78), on ? 2f : 1.3f);
+            using var p = new Pen(on ? Color.FromArgb(34, 197, 94) : Color.FromArgb(203, 213, 225), on ? 2f : 1.4f);
             DrawRounded(g, p, new Rectangle(1, 1, wrap.Width - 3, wrap.Height - 3), 12);
             // inner bevel — sunken field (dark top, light bottom)
-            using (var dTop = new Pen(Color.FromArgb(75, 0, 0, 0)))
-            using (var lBot = new Pen(Color.FromArgb(30, 255, 255, 255)))
-            {
-                g.DrawLine(dTop, 14, 3, wrap.Width - 14, 3);
-                g.DrawLine(lBot, 14, wrap.Height - 4, wrap.Width - 14, wrap.Height - 4);
-            }
+            using (var soft = new Pen(Color.FromArgb(18, 15, 23, 42)))
+                g.DrawLine(soft, 16, 3, wrap.Width - 16, 3);
         };
         wrap.Controls.Add(tb);
         result = wrap;
@@ -831,6 +941,7 @@ public class LoginForm : Form
             txtPassword.Focus();
         }
         btnLogin.Invalidate();
+        panelCard.Invalidate();
     }
 
     private async Task OnLoginAsync()
