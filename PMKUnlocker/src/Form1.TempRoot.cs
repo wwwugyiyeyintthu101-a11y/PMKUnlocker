@@ -1970,7 +1970,24 @@ Log("[!] Provision settings not applied — Android 11+ may need temp root (Magi
                 {
                     sw.Stop();
                     LogDfrootResult(logText, "rooted");
-                    string suId = await ProbeSuQuickAsync();
+                    // The module is live first; ksud publishes /system/bin/su a moment later and
+                    // KernelSU may be waiting for the user to allow the shell. Poll for that window
+                    // instead of calling the first miss "no su" (bench: su showed up seconds later).
+                    string suId = "";
+                    DateTime suDeadline = DateTime.UtcNow.AddSeconds(60);
+                    bool suTold = false;
+                    while (DateTime.UtcNow < suDeadline && !tempRootAborted)
+                    {
+                        suId = await ProbeSuQuickAsync();
+                        if (suId.Contains("uid=0")) break;
+                        if (!suTold)
+                        {
+                            Log("[i] KernelSU prompt ပေါ်ရင် 'Allow' နှိပ်ပါ — su ကို ၆၀ စက္ကန့်အထိ စောင့်နေတယ်။", Color.Orange);
+                            Log("[i] Device ကို ချိတ်ထားပြီး screen ဖွင့်ထားပါ (manager က prompt ပြရမယ်)။", Color.Gray);
+                            suTold = true;
+                        }
+                        await Task.Delay(3000);
+                    }
                     if (suId.Contains("uid=0"))
                     {
                         Log("[OK] Temp root OK (headless) — " + sw.Elapsed.TotalSeconds.ToString("0.0") + "s · " + suId, Color.LightGreen);
@@ -1980,7 +1997,8 @@ Log("[!] Provision settings not applied — Android 11+ may need temp root (Magi
                     RootProbeState hlState = await ProbeRootStateAsync();
                     Log("[OK] Temp root IS active — " + (hlState.Verdict == RootVerdict.ModuleLoaded
                         ? hlState.Summary : "kernelsu module is live"), Color.LightGreen);
-                    Log("[i] KernelSU Manager → Settings → ADB Root ဖွင့်ပြီး Detect ပြန်နှိပ်ပါ (Tool ကိုယ်တိုင် adb root လုပ်လို့ မရပါ)။", Color.Orange);
+                    Log("[i] su ကို adb shell ဆီ မရောက်သေးဘူး — KernelSU Manager → Superuser မှာ 'Shell' ကို Allow လုပ်ပါ၊ " +
+                        "ပြီးရင် Detect နှိပ်ပါ (adb root က production build မှာ မရပါ)။", Color.Orange);
                     Log("[i] Reboot မလုပ်ပါနဲ့ — temp root ပျက်သွားပါမယ်။", Color.Orange);
                     return (true, false, -1);
                 }
