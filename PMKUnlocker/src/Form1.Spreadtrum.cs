@@ -87,13 +87,12 @@ namespace PMKUnlocker
             return true;
         }
 
-        // FDL Prefix တည်ဆောက်ခြင်း (PAC ထဲမှဖြစ်စေ၊ spd folder ထဲမှဖြစ်စေ Auto ရှာယူခြင်း)
-        // FDL1/FDL2 မရှိရင် exception မပေါက်စေဘဲ ဘာလုပ်ရမလဲ ပြတယ် — "Tool path is empty" ဆိုတဲ့
-        // နားမလည်နိုင်တဲ့ message အစား PAC/Loader ရွေးဖို့ တိုက်ရိုက် ပြောတယ်။
-        private bool TryBuildSpdFdlPrefix(out string prefix)
+        // FDL1/FDL2 ကို လူက မရွေးလည်း ရအောင် အလိုအလျောက် ရှာတယ် (အစီအစဉ်အတိုင်း):
+        //   ၀။ Loader row မှာ ကိုယ်တိုင် ရွေးထားတာ  ၁။ PAC ဖြည်ထားတဲ့ folder
+        //   ၂။ spd\loaders\<chip>\  ၃။ spd folder — pair တစ်ခုတည်းထဲက FDL1+FDL2 ကိုသာ။
+        private bool TryLocateSpdFdl(out string fdl1, out string fdl2)
         {
-            prefix = "";
-            string fdl1 = "", fdl2 = "";
+            fdl1 = ""; fdl2 = "";
 
             // ၀။ SPD Loader row (user pick) — filename ထဲ fdl2 ပါရင် fdl2 အဖြစ်၊ မဟုတ်ရင် fdl1 override
             if (!string.IsNullOrEmpty(spdLoaderPath) && File.Exists(spdLoaderPath))
@@ -195,19 +194,15 @@ namespace PMKUnlocker
                 Log("[!] FDL1 and FDL2 come from different folders (" + Path.GetFileName(fdl1) + " + " +
                     Path.GetFileName(fdl2) + ") — a mismatched pair bricks an SPD phone", Color.Orange);
 
-            // FDL1 နဲ့ FDL2 နှစ်ခုလုံး မရှိဘဲ 'exec' လုပ်ရင် spd_dump က error ပဲ ပြတယ်၊ ဘာမှ မလုပ်နိုင်ဘူး။
-            // ဒါကြောင့် ဒီနေရာမှာ ရပ်ပြီး လိုတာကို ရှင်းရှင်းပြတယ်။
-            if (string.IsNullOrEmpty(fdl1) || string.IsNullOrEmpty(fdl2))
+            return !string.IsNullOrEmpty(fdl1) && !string.IsNullOrEmpty(fdl2);
+        }
+
+        private bool TryBuildSpdFdlPrefix(out string prefix)
+        {
+            prefix = "";
+            if (!TryLocateSpdFdl(out string fdl1, out string fdl2))
             {
-                string missing = string.IsNullOrEmpty(fdl1) && string.IsNullOrEmpty(fdl2) ? "FDL1 + FDL2"
-                    : string.IsNullOrEmpty(fdl1) ? "FDL1" : "FDL2";
-                Log("[x] " + missing + " loader မတွေ့ပါ — PAC ဖိုင် သို့မဟုတ် Loader ကို အရင် ရွေးပါ။", Color.Red);
-                ConfirmDialog.Show(
-                    missing + " loader မတွေ့ပါ။\n\n" +
-                    "၁။ 📂 PAC နဲ့ PAC firmware ဖိုင်ကို ရွေးပါ (FDL1/FDL2 က PAC ထဲမှာ ပါတယ်)၊ ဒါမှမဟုတ်\n" +
-                    "၂။ Loader row မှာ FDL1/FDL2 ဖိုင်နှစ်ခုကို ရွေးပါ။\n\n" +
-                    "No " + missing + " loader found. Pick the PAC firmware (it carries FDL1/FDL2) or select the Loader files first.",
-                    "FDL loader missing", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                Log("[x] FDL1/FDL2 loader မရှိသေးပါ။", Color.Red);
                 return false;
             }
 
@@ -215,12 +210,46 @@ namespace PMKUnlocker
             ToolIntegrity.Verify(fdl2);
             string a1 = Environment.GetEnvironmentVariable("PMK_SPD_FDL1_ADDR") ?? "0x5000";
             string a2 = Environment.GetEnvironmentVariable("PMK_SPD_FDL2_ADDR") ?? "0x9efffe00";
-
-            prefix = "--wait 300";
-            prefix += " fdl \"" + fdl1 + "\" " + a1;
-            prefix += " fdl \"" + fdl2 + "\" " + a2;
-            prefix += " exec";
+            prefix = "--wait 300 fdl \"" + fdl1 + "\" " + a1 + " fdl \"" + fdl2 + "\" " + a2 + " exec";
             return true;
+        }
+
+        // FDL မရှိရင် PAC ဖိုင်ကို တစ်ချက်ရွေးခိုင်းပြီး FDL1/FDL2 ကို အလိုအလျောက် ထုတ်ယူတယ်။
+        // ဒါကြောင့် Loader row မှာ ဘာမှ ရွေးစရာ မလိုတော့ပါ (ကိုယ်တိုင် ရွေးထားရင် အဲ့ဒါကို ဦးစားပေးတယ်)။
+        private async Task<bool> EnsureSpdFdlReadyAsync()
+        {
+            if (TryLocateSpdFdl(out _, out _)) return true;
+
+            if (!string.IsNullOrEmpty(spdFirmwareFile) && File.Exists(spdFirmwareFile))
+                await EnsurePacExtractedAsync();
+
+            if (TryLocateSpdFdl(out string f1, out string f2))
+            {
+                Log("[i] Auto FDL: " + Path.GetFileName(f1) + " + " + Path.GetFileName(f2), Color.Gray);
+                return true;
+            }
+
+            bool pickPac = ConfirmDialog.Show(
+                "FDL1/FDL2 loader မတွေ့ပါ။\n\n" +
+                "Yes နှိပ်ရင် 📂 PAC ဖိုင်ကို အခု ရွေးပြီး FDL1/FDL2 ကို အလိုအလျောက် ထုတ်ပေးမယ်။\n" +
+                "No ဆိုရင် Loader row မှာ FDL1/FDL2 ဖိုင်နှစ်ခုကို ကိုယ်တိုင် ရွေးပါ။\n\n" +
+                "No FDL1/FDL2 loader found. Yes = pick the PAC now and extract the loaders automatically; " +
+                "No = choose both Loader files yourself.",
+                "FDL loader", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
+            if (!pickPac)
+            {
+                Log("[x] FDL1/FDL2 loader မရှိသေးပါ — PAC ဖိုင် သို့မဟုတ် Loader ကို ရွေးပါ။", Color.Red);
+                return false;
+            }
+
+            if (!await PickSpdPacAsync()) return false;
+            if (TryLocateSpdFdl(out f1, out f2))
+            {
+                Log("[i] Auto FDL: " + Path.GetFileName(f1) + " + " + Path.GetFileName(f2), Color.Gray);
+                return true;
+            }
+            Log("[x] PAC ထဲမှာ FDL1/FDL2 မတွေ့ပါ — Loader row မှာ ကိုယ်တိုင် ရွေးပါ။", Color.Red);
+            return false;
         }
 
         // ဖြည်ထားတဲ့ folder ထဲက partition images (.bin/.img, FDL မဟုတ်တာ)
@@ -249,13 +278,19 @@ namespace PMKUnlocker
 
         private async void BtnSpdPickFirmware_Click(object sender, EventArgs e)
         {
+            await PickSpdPacAsync();
+        }
+
+        // PAC ဖိုင်ကို ရွေးပြီး ဖြည်တယ်။ "📂 PAC" button နဲ့ FDL မရှိလို့ auto ရွေးခိုင်းတဲ့အခါ — နှစ်နေရာက ခေါ်တယ်။
+        private async Task<bool> PickSpdPacAsync()
+        {
             using (OpenFileDialog ofd = new OpenFileDialog
             {
                 Filter = "Spreadtrum PAC (*.pac)|*.pac|All Files (*.*)|*.*",
                 Title = "Spreadtrum PAC firmware ကို ရွေးပါ"
             })
             {
-                if (ofd.ShowDialog() != DialogResult.OK) return;
+                if (ofd.ShowDialog() != DialogResult.OK) return false;
                 spdFirmwareFile = ofd.FileName;
                 txtSpdFirmware.Text = spdFirmwareFile;
                 spdPacExtractedFrom = ""; // cache reset
@@ -280,7 +315,9 @@ namespace PMKUnlocker
                     }
                     SetAllPartitionChecks(true);
                     Log("  • Partitions : " + parts.Count + " partitions loaded into list", Color.LightGreen);
+                    return true;
                 }
+                return false;
             }
         }
 
@@ -295,6 +332,7 @@ namespace PMKUnlocker
             // the PAC package is the first half, the one flash session is the second — 0 → 50 → 100, honestly.
             BeginAggregateProgress(2, "Preparing PAC images");
             if (!await EnsurePacExtractedAsync()) { EndAggregateProgress(false, "PAC extract failed"); return; }
+            if (!await EnsureSpdFdlReadyAsync()) { EndAggregateProgress(false, "FDL loader missing"); return; }
 
             string spd = FindSpdDump();
             List<string> parts;
@@ -337,6 +375,7 @@ namespace PMKUnlocker
             if (!string.IsNullOrEmpty(spdFirmwareFile) && File.Exists(spdFirmwareFile))
             {
                 await EnsurePacExtractedAsync();
+                if (!await EnsureSpdFdlReadyAsync()) return;
             }
 
             string spd = FindSpdDump();
@@ -362,6 +401,8 @@ namespace PMKUnlocker
             // PAC ရှိရင် Auto ဖြည်မည်၊ မရှိရင် Built-in FDL သုံးမည်
             if (!string.IsNullOrEmpty(spdFirmwareFile) && File.Exists(spdFirmwareFile))
                 await EnsurePacExtractedAsync();
+
+            if (!await EnsureSpdFdlReadyAsync()) return;
 
             string spd = FindSpdDump();
 
@@ -396,6 +437,8 @@ namespace PMKUnlocker
         {
             if (!string.IsNullOrEmpty(spdFirmwareFile) && File.Exists(spdFirmwareFile))
                 await EnsurePacExtractedAsync();
+
+            if (!await EnsureSpdFdlReadyAsync()) return;
 
             string spd = FindSpdDump();
 
@@ -437,6 +480,8 @@ namespace PMKUnlocker
             if (!string.IsNullOrEmpty(spdFirmwareFile) && File.Exists(spdFirmwareFile))
                 await EnsurePacExtractedAsync();
 
+            if (!await EnsureSpdFdlReadyAsync()) return;
+
             string spd = FindSpdDump();
 
             string part = "";
@@ -477,6 +522,8 @@ namespace PMKUnlocker
             if (!string.IsNullOrEmpty(spdFirmwareFile) && File.Exists(spdFirmwareFile))
                 await EnsurePacExtractedAsync();
 
+            if (!await EnsureSpdFdlReadyAsync()) return;
+
             string spd = FindSpdDump();
 
             if (ConfirmDialog.Show(
@@ -506,6 +553,8 @@ namespace PMKUnlocker
         {
             if (!string.IsNullOrEmpty(spdFirmwareFile) && File.Exists(spdFirmwareFile))
                 await EnsurePacExtractedAsync();
+
+            if (!await EnsureSpdFdlReadyAsync()) return;
 
             string spd = FindSpdDump();
 

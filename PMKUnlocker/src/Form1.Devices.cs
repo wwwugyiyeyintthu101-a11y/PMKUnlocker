@@ -1338,7 +1338,7 @@ namespace PMKUnlocker
                 if (page == tabSpd)
                 {
                     ctrls.Add(BuildFilePickerRow(page, 15, y + 30, rowW, "Loader",
-                        "Double click or Drag Spreadtrum Loader Files",
+                        "Auto (PAC FDL) — double click to override",
                         "FDL loader (*.bin;*.fdl)|*.bin;*.fdl",
                         () => spdLoaderPath, p => { spdLoaderPath = p; SaveEdlPaths(); }));
                 }

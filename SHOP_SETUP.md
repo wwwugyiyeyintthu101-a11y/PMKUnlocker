@@ -13,8 +13,10 @@ This is a release candidate. Device operations still require validation on the m
 4. Configure optional backends for the tabs you use:
    - MediaTek: `mtk.exe` and a `python.exe` environment with mtkclient and its required dependencies installed.
    - Qualcomm: a Python environment with the EDL module dependencies, and `edl.py`. Select the appropriate loader using the existing Qualcomm controls.
-   - Spreadtrum/Unisoc: nothing to install. `spd_dump.exe`, its `libusb-1.0.dll` and the FDL files are
-     bundled in `spd\`, and PMK unpacks the PAC itself — no `unpac.exe` and no ResearchDownload needed.
+   - Spreadtrum/Unisoc: nothing to install. `spd_dump.exe` and its `libusb-1.0.dll` are bundled in `spd\`,
+     and PMK unpacks the PAC itself — no `unpac.exe` and no ResearchDownload needed. FDL1/FDL2 come out of
+     the chosen PAC automatically, so the Loader row can stay on "Auto (PAC FDL)"; pick files there only
+     when you flash without a PAC.
    - HiSilicon: a compatible bootloader package through the existing Bootloaders control.
 5. Configure the license service using **Server settings** on the login screen.
    Supply the administrator's HTTPS address. No production service is bundled or

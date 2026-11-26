@@ -128,6 +128,7 @@ namespace PMKUnlocker
             if (tabControl.SelectedTab == tabSpd)
             {
                 string spd = FindSpdDump();
+                if (!await EnsureSpdFdlReadyAsync()) return false;
                 if (!TryBuildSpdFdlPrefix(out string prefix)) return false;
                 string spdArgs;
                 if (op == "r")
