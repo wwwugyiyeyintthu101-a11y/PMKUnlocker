@@ -40,11 +40,33 @@ $required = @(
     @{ Name = 'libusb-1.0.dll'; Path = (Join-Path $project 'libs/potato/libusb-1.0.dll') },
     @{ Name = 'Potato.Fastboot.dll'; Path = (Join-Path $project 'libs/potato/Potato.Fastboot.dll') },
     @{ Name = 'Potato.ImageFlasher.dll'; Path = (Join-Path $project 'libs/potato/Potato.ImageFlasher.dll') },
-    @{ Name = 'LibUsbDotNet.LibUsbDotNet.dll'; Path = (Join-Path $project 'libs/potato/LibUsbDotNet.LibUsbDotNet.dll') }
+    @{ Name = 'LibUsbDotNet.LibUsbDotNet.dll'; Path = (Join-Path $project 'libs/potato/LibUsbDotNet.LibUsbDotNet.dll') },
+    @{ Name = 'spd/spd_dump.exe'; Path = (Join-Path $bundled 'spd/spd_dump.exe') },
+    @{ Name = 'spd/libusb-1.0.dll'; Path = (Join-Path $bundled 'spd/libusb-1.0.dll') },
+    # The GPL bridge and the source the GPL requires PMK to ship with it.
+    @{ Name = 'PMKPotatoBridge/PMKPotatoBridge.csproj'; Path = (Join-Path $Root 'PMKPotatoBridge/PMKPotatoBridge.csproj') },
+    @{ Name = 'PMKPotatoBridge/src/Program.cs'; Path = (Join-Path $Root 'PMKPotatoBridge/src/Program.cs') },
+    @{ Name = 'PMKPotatoBridge/README.md'; Path = (Join-Path $Root 'PMKPotatoBridge/README.md') },
+    # Licence package: PMK's EULA, the texts it relies on, the notices and the source offer.
+    @{ Name = 'LICENSE'; Path = (Join-Path $Root 'LICENSE') },
+    @{ Name = 'licenses/README.txt'; Path = (Join-Path $Root 'licenses/README.txt') },
+    @{ Name = 'licenses/SOURCE-OFFER.txt'; Path = (Join-Path $Root 'licenses/SOURCE-OFFER.txt') },
+    @{ Name = 'licenses/GPL-3.0.txt'; Path = (Join-Path $Root 'licenses/GPL-3.0.txt') },
+    @{ Name = 'licenses/LGPL-3.0.txt'; Path = (Join-Path $Root 'licenses/LGPL-3.0.txt') },
+    @{ Name = 'licenses/LGPL-2.1.txt'; Path = (Join-Path $Root 'licenses/LGPL-2.1.txt') },
+    @{ Name = 'licenses/Apache-2.0.txt'; Path = (Join-Path $Root 'licenses/Apache-2.0.txt') },
+    @{ Name = 'licenses/MIT-heimdall.txt'; Path = (Join-Path $Root 'licenses/MIT-heimdall.txt') },
+    @{ Name = 'licenses/Unlicense.txt'; Path = (Join-Path $Root 'licenses/Unlicense.txt') },
+    @{ Name = 'licenses/NOTICE-potatonv.txt'; Path = (Join-Path $Root 'licenses/NOTICE-potatonv.txt') },
+    @{ Name = 'licenses/NOTICE-mtkclient.txt'; Path = (Join-Path $Root 'licenses/NOTICE-mtkclient.txt') },
+    @{ Name = 'licenses/NOTICE-spd_dump.txt'; Path = (Join-Path $Root 'licenses/NOTICE-spd_dump.txt') },
+    @{ Name = 'licenses/NOTICE-vendor-blobs.txt'; Path = (Join-Path $Root 'licenses/NOTICE-vendor-blobs.txt') },
+    @{ Name = 'licenses/sources/mtkclient/README.txt'; Path = (Join-Path $Root 'licenses/sources/mtkclient/README.txt') }
 )
 # Produced by the build itself, so they are not source assets.
 $buildOutputs = @('PMKUnlocker.exe', 'PMKUnlocker.dll', 'PMKUnlocker.deps.json', 'PMKUnlocker.runtimeconfig.json',
-    'System.IO.Ports.dll', 'integrity.json')
+    'System.IO.Ports.dll', 'integrity.json', 'PMKPotatoBridge.exe', 'PMKPotatoBridge.dll', 'PMKPotatoBridge.deps.json',
+    'PMKPotatoBridge.runtimeconfig.json', 'LICENSE.txt', 'licenses/')
 
 $missingRequired = @($required | Where-Object { !(Test-Present $_.Path) } | ForEach-Object { $_.Name })
 
@@ -101,8 +123,10 @@ $mtk = [ordered]@{
 }
 if ($mtk.present) { $mtk.files = @(Get-ChildItem -LiteralPath $mtkRoot -Recurse -File -ErrorAction SilentlyContinue).Count }
 
+# spd_dump is bundled now (checked above), and unpac.exe is neither used nor shipped: the PAC is
+# unpacked by PMKUnlocker itself. Only genuinely external runtimes remain optional.
 $optional = [ordered]@{}
-foreach ($name in @('python.exe', 'edl.py', 'spd_dump.exe', 'unpac.exe')) { $optional[$name] = [bool](Find-Bundled $name) }
+foreach ($name in @('python.exe', 'edl.py')) { $optional[$name] = [bool](Find-Bundled $name) }
 
 $failures = [Collections.Generic.List[string]]::new()
 if ($missingRequired.Count -gt 0) { $failures.Add("$($missingRequired.Count) required file(s) missing") }

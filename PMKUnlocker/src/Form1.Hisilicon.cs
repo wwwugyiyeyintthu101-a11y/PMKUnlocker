@@ -453,45 +453,6 @@ namespace PMKUnlocker
             return null;
         }
 
-        private static bool VerifySha1(string path, string expected)
-        {
-            try
-            {
-                using (var sha = System.Security.Cryptography.SHA1.Create())
-                using (var fs = File.OpenRead(path))
-                {
-                    byte[] h = sha.ComputeHash(fs);
-                    var sb = new StringBuilder();
-                    foreach (byte b in h) sb.Append(b.ToString("x2"));
-                    return string.Equals(sb.ToString(), expected, StringComparison.OrdinalIgnoreCase);
-                }
-            }
-            catch { return false; }
-        }
-
-        private static string GenerateUnlockCode()
-        {
-            const string alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-            var rnd = new Random(Guid.NewGuid().GetHashCode());
-            var sb = new StringBuilder();
-            for (int i = 0; i < 16; i++) sb.Append(alphabet[rnd.Next(alphabet.Length)]);
-            return sb.ToString();
-        }
-
-        // PotatoNV ရဲ့ SetNVMEProp — "getvar:nve:<prop>@" နောက်မှာ raw bytes ကို ဆက်ပို့တယ်
-        private bool SetNvmeProp(Potato.Fastboot.Fastboot fb, string prop, byte[] value)
-        {
-            Log("[*] Writing " + prop + " (" + value.Length + " bytes)...", Color.Cyan);
-            var cmd = new List<byte>();
-            cmd.AddRange(Encoding.ASCII.GetBytes("getvar:nve:" + prop + "@"));
-            cmd.AddRange(value);
-
-            var res = fb.Command(cmd.ToArray());
-            string payload = res != null && res.Payload != null ? res.Payload : "";
-            Log("    → " + payload, Color.Gray);
-            return payload.Contains("set nv ok");
-        }
-
         private async void BtnHisiStartUnlock_Click(object sender, EventArgs e)
         {
             var selected = cmbKirin.SelectedItem as KirinBootloader;
@@ -547,10 +508,16 @@ namespace PMKUnlocker
             }
         }
 
-        private static byte[] HashSha256(byte[] data)
+        // Kirin unlock runs in PMKPotatoBridge.exe because the PotatoNV libraries it needs are GPL-3.0.
+        // The bridge is a separate program (see THIRD_PARTY_NOTICES.md): it prints LOG/PROG/RESULT
+        // lines, and everything it reports reaches the operator unchanged.
+        private const int KirinBridgeTimeoutSeconds = 900;
+
+        private sealed class KirinBridgeState
         {
-            using var sha = System.Security.Cryptography.SHA256.Create();
-            return sha.ComputeHash(data);
+            public bool Ok;
+            public string Code = "";
+            public string Error = "";
         }
 
         private async Task<string> RunKirinUnlockAsync(KirinBootloader bl, string port)
@@ -558,185 +525,168 @@ namespace PMKUnlocker
             if (hisiCts != null) { try { hisiCts.Cancel(); hisiCts.Dispose(); } catch { } }
             hisiCts = new CancellationTokenSource();
             CancellationToken ct = hisiCts.Token;
-            string unlockCode = "";
 
             Log("========================================================", Color.FromArgb(0, 180, 255));
             Log("   HUAWEI / HONOR - KIRIN BOOTLOADER UNLOCK", Color.White);
             Log("   " + bl.Name + "   |   Port: " + port, Color.White);
             Log("========================================================", Color.FromArgb(0, 180, 255));
             SetProgress(0, "Starting Kirin unlock");
-            SetProgress(5, "Verifying images");
 
-            bool ok = await Task.Run(() =>
+            string bridge = Path.Combine(Application.StartupPath, "PMKPotatoBridge.exe");
+            if (!File.Exists(bridge))
             {
-                try
+                Log("[x] PMKPotatoBridge.exe is missing next to PMKUnlocker.exe - the Kirin unlock needs it.", Color.Red);
+                Log("[i] Reinstall the tool (the bridge ships with it). Nothing was sent to the phone.", Color.Orange);
+                SetProgress(0, "Failed");
+                return "";
+            }
+
+            var state = new KirinBridgeState();
+            string requestFile = Path.Combine(Path.GetTempPath(), "pmk_kirin_" + Guid.NewGuid().ToString("N") + ".json");
+            try
+            {
+                File.WriteAllText(requestFile, JsonSerializer.Serialize(new
                 {
-                    // 1) image တွေ စစ် (ဖိုင် ရှိ/မရှိ + SHA1 hash)
-                    long totalSize = 0;
-                    foreach (var img in bl.Images)
-                    {
-                        if (!File.Exists(img.Path)) { Log("[x] Image file not found: " + img.Path, Color.Red); return false; }
-                        if (img.Size <= 0) { Log("[x] Image file is empty: " + Path.GetFileName(img.Path), Color.Red); return false; }
-                        if (!string.IsNullOrEmpty(img.Hash) && !VerifySha1(img.Path, img.Hash))
-                        {
-                            Log("[x] Hash mismatch: " + Path.GetFileName(img.Path) + " - file corrupted or wrong", Color.Red);
-            return false;
-        }
-                        totalSize += img.Size;
-                    }
-                    Log("[OK] Images verified (" + bl.Images.Count + " files, " + (totalSize / 1024) + " KB)", Color.LightGreen);
-                    SetProgress(10, "Uploading bootloader");
+                    Port = port,
+                    Model = bl.Name,
+                    Images = bl.Images.Select(i => new { i.Role, i.Path, i.Address, i.Hash }).ToList()
+                }), new UTF8Encoding(false));
+            }
+            catch (Exception ex)
+            {
+                Log("[x] Could not write the unlock request: " + ex.Message, Color.Red);
+                SetProgress(0, "Failed");
+                return "";
+            }
 
-                    // 2) VCOM (COM port) ကနေ RAM ထဲ တင်
-                    var flasher = new Potato.ImageFlasher.ImageFlasher();
-                    try
-                    {
-                        Log("[*] Opening " + port + "...", Color.Orange);
-                        flasher.Open(port);
-                        Log("[*] Uploading " + bl.Name + " bootloader into phone RAM...", Color.Cyan);
+            try
+            {
+                var psi = new ProcessStartInfo(bridge)
+                {
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    WorkingDirectory = Application.StartupPath
+                };
+                psi.ArgumentList.Add("unlock");
+                psi.ArgumentList.Add(requestFile);
 
-                        int done = 0;
-                        int grand = (int)Math.Max(1, totalSize);
-                        foreach (var img in bl.Images)
+                using (var proc = new Process { StartInfo = psi })
+                {
+                    var done = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                    proc.OutputDataReceived += (s, e) =>
+                    {
+                        if (e.Data == null) return;
+                        try { HandlePotatoBridgeLine(e.Data, state); } catch { }
+                    };
+                    proc.ErrorDataReceived += (s, e) =>
+                    {
+                        if (!string.IsNullOrWhiteSpace(e.Data)) Log("[bridge] " + e.Data.Trim(), Color.Gray);
+                    };
+                    proc.Exited += (s, e) => done.TrySetResult(true);
+
+                    proc.Start();
+                    proc.BeginOutputReadLine();
+                    proc.BeginErrorReadLine();
+
+                    var elapsed = Stopwatch.StartNew();
+                    using (ct.Register(() => { try { if (!proc.HasExited) proc.Kill(true); } catch { } }))
+                    {
+                        while (!done.Task.IsCompleted && elapsed.Elapsed.TotalSeconds < KirinBridgeTimeoutSeconds)
+                            await Task.WhenAny(done.Task, Task.Delay(500));
+                        if (!done.Task.IsCompleted)
                         {
-                            if (ct.IsCancellationRequested) { Log("[!] Cancelled.", Color.Orange); return false; }
-                            Log("[*] uploading " + img.Role + "  (" + (img.Size / 1024) + " KB @ 0x" + img.Address.ToString("X") + ")", Color.White);
-                            int baseDone = done;
-                            long thisSize = img.Size;
-                            flasher.Write(img.Path, img.Address, x =>
-                            {
-                                int pct = 10 + (int)(60.0 * (baseDone + thisSize * x / 100.0) / grand);
-                                SetProgress(pct, "Uploading " + img.Role);
-                            });
-                            done += (int)thisSize;
+                            try { proc.Kill(true); } catch { }
+                            lock (state) { if (string.IsNullOrEmpty(state.Error)) state.Error = "the unlock did not finish within " + KirinBridgeTimeoutSeconds + " s"; }
                         }
                     }
-                    finally
-                    {
-                        try { flasher.Close(); } catch { }
-                    }
-                    Log("[OK] Bootloader uploaded", Color.LightGreen);
 
-                    // 3) fastboot device ကို စောင့် (cancellable)
-                    SetProgress(72, "Waiting for fastboot");
-                    Log("[*] Waiting for fastboot device...", Color.Orange);
-                    var fb = new Potato.Fastboot.Fastboot();
-                    bool found = false;
-                    for (int i = 0; i < 60; i++)
-                    {
-                        if (ct.IsCancellationRequested) { Log("[!] Cancelled.", Color.Orange); return false; }
-                        try
-                        {
-                            string[] devs = Potato.Fastboot.Fastboot.GetDevices();
-                            if (devs != null && devs.Length > 0) { found = true; break; }
-                        }
-                        catch (Exception ex) { Log("[!] device scan: " + ex.Message, Color.Orange); }
-                        System.Threading.Thread.Sleep(1000);
-                    }
-                    if (!found)
-                    {
-                        Log("[x] Fastboot device did not appear - check testpoint/cable/driver, then retry.", Color.Red);
-                        return false;
-                    }
-
-                    fb.Connect();
-                    Log("[OK] Connected - reading device info...", Color.LightGreen);
-                    SetProgress(80, "Reading device info");
-
-                    try { Log("  • Serial    : " + fb.GetSerialNumber(), Color.White); } catch { }
-
-                    var bsn = fb.Command("oem read_bsn");
-                    if (bsn != null && bsn.Status == Potato.Fastboot.Fastboot.Status.Okay)
-                        Log("  • Board ID  : " + bsn.Payload, Color.White);
-
-                    var modelRes = fb.Command("oem get-product-model");
-                    if (modelRes != null) Log("  • Model     : " + modelRes.Payload, Color.White);
-
-                    var buildRes = fb.Command("oem get-build-number");
-                    if (buildRes != null && buildRes.Payload != null)
-                        Log("  • Build     : " + buildRes.Payload.Replace(":", ""), Color.White);
-
-                    // FBLOCK state — unlocked ဖြစ်ရမယ် (မဖြစ်ရင် bootloader မှားနေတယ်)
-                    var fblock = fb.Command("oem lock-state info");
-                    string fpayload = fblock != null && fblock.Payload != null ? fblock.Payload : "";
-                    bool unlocked = Regex.IsMatch(fpayload, @"FB[\w: ]{1,}UNLOCKED");
-                    if (!unlocked)
-                    {
-                        var bd = fb.Command("oem backdoor info");
-                        string bpayload = bd != null && bd.Payload != null ? bd.Payload : "";
-                        unlocked = Regex.IsMatch(bpayload, @"FB[\w: ]{1,}UNLOCKED");
-                    }
-                    Log("  • FBLOCK    : " + (unlocked ? "UNLOCKED" : "LOCKED"), unlocked ? Color.LightGreen : Color.OrangeRed);
-                    if (!unlocked)
-                    {
-                        Log("[x] FBLOCK is locked - wrong Kirin model selected (pick the model matching the phone).", Color.Red);
-                        try { fb.Disconnect(); } catch { }
-                        return false;
-                    }
-
-                    // လက်ရှိ key ရှိရင် ပြ
-                    var oldKey = fb.Command("getvar:nve:WVLOCK");
-                    if (oldKey != null && oldKey.Payload != null)
-                    {
-                        var m = Regex.Match(oldKey.Payload, @"[\w\d]{16}");
-                        if (m.Success) Log("  • Current WVLOCK key: " + m.Value, Color.Orange);
-                    }
-
-                    // 4) unlock code ထုတ် + NVME ရေး
-                    SetProgress(88, "Writing unlock data");
-                    unlockCode = GenerateUnlockCode();
-                    Log("[*] New unlock code: " + unlockCode, Color.Cyan);
-
-                    if (!SetNvmeProp(fb, "FBLOCK", new byte[] { 1 }))
-                    {
-                        Log("[!] FBLOCK set failed - trying the alternative (hwdog/backdoor)...", Color.Orange);
-                        try { fb.Command("oem hwdog certify set 1"); } catch { }
-                        try { fb.Command("oem backdoor set 1"); } catch { }
-                    }
-
-                    if (!SetNvmeProp(fb, "WVLOCK", Encoding.ASCII.GetBytes(unlockCode)))
-                    {
-                        Log("[x] Could not write WVLOCK - unlock not completed.", Color.Red);
-                        try { fb.Disconnect(); } catch { }
-                        return false;
-                    }
-
-                    if (!SetNvmeProp(fb, "USRKEY", HashSha256(Encoding.ASCII.GetBytes(unlockCode))))
-                    {
-                        Log("[x] Could not write USRKEY - unlock not completed.", Color.Red);
-                        try { fb.Disconnect(); } catch { }
-                        return false;
-                    }
-
-                    // 5) reboot
-                    SetProgress(96, "Rebooting");
-                    Log("[*] Rebooting the phone...", Color.Orange);
-                    try { fb.Command("reboot"); } catch { }
-                    try { fb.Disconnect(); } catch { }
-
-                    return true;
+                    // Drain the remaining output before the Process object goes away, otherwise the last
+                    // RESULT line can be lost and a successful unlock would look like a failure.
+                    try { proc.WaitForExit(5000); } catch { }
                 }
-                catch (Exception ex)
-                {
-                    Log("[✘] Unlock error: " + ex.Message, Color.Red);
-                    Log("[i] Short the testpoint, reconnect and retry.", Color.Orange);
-                    return false;
-                }
-            }, ct);
+            }
+            catch (Exception ex)
+            {
+                lock (state) state.Error = ex.Message;
+            }
+            finally
+            {
+                try { File.Delete(requestFile); } catch { }
+            }
 
-            if (ok)
+            bool ok;
+            string code, error;
+            lock (state) { ok = state.Ok; code = state.Code ?? ""; error = state.Error ?? ""; }
+
+            if (ok && !string.IsNullOrEmpty(code))
             {
                 SetProgress(100, "Completed");
                 Log("[OK] Kirin bootloader unlock completed!", Color.LightGreen);
-            }
-            else
-            {
-                SetProgress(0, "Failed");
-                unlockCode = "";
+                return code;
             }
 
-            return unlockCode;
+            if (ct.IsCancellationRequested) Log("[!] Cancelled.", Color.Orange);
+            else if (!string.IsNullOrEmpty(error)) Log("[x] " + error, Color.Red);
+            SetProgress(0, "Failed");
+            return "";
         }
+
+        private void HandlePotatoBridgeLine(string line, KirinBridgeState state)
+        {
+            int bar = line.IndexOf('|');
+            if (bar <= 0) { Log(line, Color.Gray); return; }
+            string kind = line.Substring(0, bar);
+            string rest = line.Substring(bar + 1);
+            int sep = rest.IndexOf('|');
+            switch (kind)
+            {
+                case "LOG":
+                    if (sep > 0) Log(rest.Substring(sep + 1), BridgeColour(rest.Substring(0, sep)));
+                    else Log(rest, Color.White);
+                    break;
+
+                case "PROG":
+                    if (sep > 0 && int.TryParse(rest.Substring(0, sep), out int pct))
+                        SetProgress(Math.Max(0, Math.Min(100, pct)), rest.Substring(sep + 1));
+                    break;
+
+                case "RESULT":
+                    try
+                    {
+                        using (var doc = JsonDocument.Parse(rest))
+                        {
+                            JsonElement root = doc.RootElement;
+                            bool ok = root.TryGetProperty("Ok", out JsonElement okEl) && okEl.ValueKind == JsonValueKind.True;
+                            string code = root.TryGetProperty("Code", out JsonElement codeEl) && codeEl.ValueKind == JsonValueKind.String ? codeEl.GetString() : "";
+                            string error = root.TryGetProperty("Error", out JsonElement errEl) && errEl.ValueKind == JsonValueKind.String ? errEl.GetString() : "";
+                            lock (state) { state.Ok = ok; state.Code = code; state.Error = error; }
+                        }
+                    }
+                    catch (Exception ex) { lock (state) state.Error = "unreadable bridge result: " + ex.Message; }
+                    break;
+
+                default:
+                    Log(line, Color.Gray);
+                    break;
+            }
+        }
+
+        private static Color BridgeColour(string name)
+        {
+            switch ((name ?? "").Trim().ToLowerInvariant())
+            {
+                case "green": return Color.LightGreen;
+                case "cyan": return Color.Cyan;
+                case "orange": return Color.Orange;
+                case "orangered": return Color.OrangeRed;
+                case "red": return Color.Red;
+                case "gray": return Color.Gray;
+                default: return Color.White;
+            }
+        }
+
 
     }
 }

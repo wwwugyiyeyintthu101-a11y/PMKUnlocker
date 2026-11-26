@@ -93,7 +93,7 @@ public partial class Form1
         }
         return "-s \"" + serial + "\" " + arguments;
     }
-    private readonly string[] shopToolNames = { "adb.exe", "fastboot.exe", "heimdall.exe", "fh_loader.exe", "QSaharaServer.exe", "python.exe", "mtk.exe", "edl.py", "spd_dump.exe", "unpac.exe" };
+    private readonly string[] shopToolNames = { "adb.exe", "fastboot.exe", "heimdall.exe", "fh_loader.exe", "QSaharaServer.exe", "python.exe", "mtk.exe", "edl.py", "spd_dump.exe" };
 
     private Dictionary<string, long> CurrentLayout()
     {

@@ -39,13 +39,7 @@ namespace PMKUnlocker
             return "spd_dump";
         }
 
-        private string FindUnpac()
-        {
-            string u = FindFileInToolFolders("unpac.exe");
-            return string.IsNullOrEmpty(u) ? "unpac" : u;
-        }
-
-        // PAC ကို unpac.exe နဲ့ ဖြည်တယ် (session တစ်ခုအတွင်း cache — ထပ်ဖြည်စရာ မလို)
+        // PAC ကို ကိုယ်တိုင် ဖြည်တယ် — external unpac.exe မလိုတော့ပါ (session တစ်ခုအတွင်း cache)
         private async Task<bool> EnsurePacExtractedAsync()
         {
             if (string.IsNullOrEmpty(spdFirmwareFile) || !File.Exists(spdFirmwareFile))
@@ -65,18 +59,31 @@ namespace PMKUnlocker
             try { Directory.CreateDirectory(dir); }
             catch (Exception ex) { Log("[!] SPD extract dir create failed: " + ex.Message, Color.Red); }
 
-            Log("[*] Extracting PAC (unpac): " + Path.GetFileName(spdFirmwareFile), Color.Cyan);
-            bool ok = await ExecuteCommandCleanAsync(FindUnpac(),
-                "-d \"" + dir + "\" extract \"" + spdFirmwareFile + "\"", "SPD - Unpack PAC", false, true);
-            if (!ok)
+            Log("[*] Extracting PAC: " + Path.GetFileName(spdFirmwareFile), Color.Cyan);
+            Log("  • Size : " + (new FileInfo(spdFirmwareFile).Length / (1024.0 * 1024.0)).ToString("F1") + " MB", Color.White);
+
+            // Built-in reader (src/Spreadtrum/PacExtractor.cs) — no external tool, no elevation.
+            int partitions = 0;
+            bool ok = await Task.Run(() =>
             {
-                Log("[x] PAC extract failed - check unpac.exe and the PAC file, then retry.", Color.Red);
-                return false;
-            }
+                try
+                {
+                    var parts = PacExtractor.Extract(spdFirmwareFile, dir, line => Log(line, Color.White));
+                    partitions = parts.Count;
+                    return true;
+                }
+                catch (Exception ex)
+                {
+                    Log("[x] PAC extract failed: " + ex.Message, Color.Red);
+                    Log("[!] If this PAC came from an unusual vendor tool, extract it with the vendor's own tool and flash the folder instead.", Color.Orange);
+                    return false;
+                }
+            });
+            if (!ok) return false;
 
             spdExtractDir = dir;
             spdPacExtractedFrom = spdFirmwareFile;
-            Log("[OK] PAC extracted -> " + dir, Color.LightGreen);
+            Log("[OK] PAC extracted: " + partitions + " partitions -> " + dir, Color.LightGreen);
             return true;
         }
 

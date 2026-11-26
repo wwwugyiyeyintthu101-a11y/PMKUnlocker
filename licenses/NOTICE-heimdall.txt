@@ -1,0 +1,9 @@
+Heimdall - heimdall.exe
+=======================
+
+Upstream : https://github.com/Benjamin-Dobell/Heimdall
+Licence  : MIT (the upstream LICENSE is reproduced in MIT-heimdall.txt).
+Shipped  : samsung\heimdall.exe, unmodified, run as a separate process.
+
+The MIT licence allows redistribution of the binary provided the copyright and permission notice
+travel with it; MIT-heimdall.txt in this folder is that notice.

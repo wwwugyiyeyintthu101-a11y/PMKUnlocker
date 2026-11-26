@@ -57,5 +57,8 @@
          answer parse, and the /data/local/tmp staging name. Pure decisions, so no phone is needed. -->
     <Compile Include="../../PMKUnlocker/src/ApkInstallPolicy.cs" Link="ApkInstallPolicy.cs" />
     <Compile Include="../../PMKUnlocker/src/Spreadtrum/SpdLoaderPair.cs" Link="Spreadtrum/SpdLoaderPair.cs" />
+    <!-- PAC container reader: the app unpacks a PAC itself, so the header/record/payload layout is asserted
+         from bytes the test builds (no real firmware file, no unpac.exe). -->
+    <Compile Include="../../PMKUnlocker/src/Spreadtrum/PacExtractor.cs" Link="Spreadtrum/PacExtractor.cs" />
   </ItemGroup>
 </Project>

@@ -1,0 +1,43 @@
+WRITTEN OFFER OF SOURCE CODE (GPL-3.0 / LGPL-3.0 / LGPL-2.1)
+=============================================================
+
+PMK Mobile Tool includes the following programs and libraries under the GNU General Public License
+version 3 and the GNU Lesser General Public License version 3 and 2.1:
+
+  * PMKPotatoBridge.exe ............ GPL-3.0-or-later, written by PMK
+  * Potato.Fastboot.dll, Potato.ImageFlasher.dll (PotatoNV) ... GPL-3.0
+  * LibUsbDotNet.LibUsbDotNet.dll .. LGPL-3.0
+  * libusb-1.0.dll ................. LGPL-2.1-or-later (32-bit, used by the bridge and by the
+                                     Samsung path; a 64-bit copy sits in spd\ for spd_dump)
+  * mtk.exe (mtkclient) ............ GPL-3.0, built by PMK from a pinned upstream revision
+                                     with the patches listed in sources\mtkclient\README.txt
+  * spd_dump.exe ................... Unlicense/public domain - no offer needed, source below
+
+The complete corresponding source for PMKPotatoBridge is shipped with this package:
+
+    licenses\sources\PMKPotatoBridge\
+
+For the other components, PMK hereby offers, valid for at least three years from the date you
+received this package, to give any third party the complete corresponding source code of the exact
+binaries shipped here, on a medium customarily used for software interchange, for no more than the
+cost of physically performing the transfer (media and postage).
+
+To use this offer, contact PMK support through the channel you purchased from, quoting:
+
+    * the version in the title bar (e.g. PMK Mobile Tool 7.3.11), and
+    * which component you need (PotatoNV, LibUsbDotNet, libusb, mtkclient).
+
+Upstream sources are also publicly available, and PMK's versions are unmodified except where a
+notice says otherwise:
+
+  PotatoNV ......... https://github.com/mashed-potatoes/PotatoNV  (GPL-3.0)
+  LibUsbDotNet ..... https://github.com/LibUsbDotNet/LibUsbDotNet (LGPL-3.0)
+  libusb ........... https://github.com/libusb/libusb             (LGPL-2.1-or-later)
+  mtkclient ........ https://github.com/bkerler/mtkclient         (GPL-3.0; pinned revision and
+                     every patch PMK applied are listed in sources\mtkclient\README.txt)
+  spd_dump ......... https://github.com/iocodev/spd_dump          (Unlicense)
+  Heimdall ......... https://github.com/Benjamin-Dobell/Heimdall  (MIT)
+  pacextractor ..... https://github.com/rifsxd/pacextractor       (Apache-2.0; format reference)
+
+This offer is part of the licence notice required by GPL-3.0 section 6 and LGPL-3.0 section 4.
+

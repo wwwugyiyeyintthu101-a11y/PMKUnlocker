@@ -1008,7 +1008,7 @@ namespace PMKUnlocker
 
             Label lblSpdHint = new Label
             {
-                Text = "PAC flash: put spd_dump.exe + unpac.exe in the tool folder (or a folder on PATH). The PAC is unpacked by unpac, then flashed directly with the spd_dump CLI (no ResearchDownload needed).",
+                Text = "PAC flash: spd_dump is bundled (bundled-tools/spd) and the PAC is unpacked inside the tool - no unpac.exe or ResearchDownload needed. Pick the PAC, tick partitions, flash.",
                 Location = new Point(UiX(0), UiY(1) + 8),
                 AutoSize = true,
                 ForeColor = Color.FromArgb(150, 165, 185),

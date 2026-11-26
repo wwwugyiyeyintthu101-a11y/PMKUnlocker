@@ -1,0 +1,13 @@
+Android platform-tools - adb.exe, fastboot.exe, AdbWinApi.dll, AdbWinUsbApi.dll
+===================================================================================
+
+Upstream : Android Open Source Project platform/system/core and the published platform-tools
+           package (https://developer.android.com/tools/releases/platform-tools)
+Licence  : Apache License 2.0 (the AOSP adb/fastboot sources and the Windows USB DLLs).
+Shipped  : unmodified, in the program folder.
+
+Apache-2.0 requires the licence text (Apache-2.0.txt) and preservation of notices; the binaries
+carry Google's copyright in their version resources. The exact platform-tools release is not
+recorded in the binary; re-download from the address above if you need a specific version.
+
+adb and fastboot are run as separate processes and are not linked into PMKUnlocker.

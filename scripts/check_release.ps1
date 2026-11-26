@@ -37,6 +37,20 @@ $required = @(
     'fh_loader.exe', 'QSaharaServer.exe', 'samsung/heimdall.exe', 'samsung/libusb-1.0.dll',
     'libusb-1.0.dll', 'Potato.Fastboot.dll', 'Potato.ImageFlasher.dll', 'LibUsbDotNet.LibUsbDotNet.dll', 'System.IO.Ports.dll',
     'THIRD_PARTY_NOTICES.md',
+    # GPL isolation: the PotatoNV libraries are only loaded by this separate GPL-3.0 program
+    'PMKPotatoBridge.exe', 'PMKPotatoBridge.dll', 'PMKPotatoBridge.deps.json', 'PMKPotatoBridge.runtimeconfig.json',
+    # Unisoc SPD: spd_dump is bundled, the PAC is unpacked by the app itself (no unpac.exe)
+    'spd/spd_dump.exe', 'spd/libusb-1.0.dll',
+    # licence package: PMK's EULA plus every bundled component's text, notices and source offer
+    'LICENSE.txt', 'licenses/README.txt', 'licenses/SOURCE-OFFER.txt',
+    'licenses/GPL-3.0.txt', 'licenses/LGPL-3.0.txt', 'licenses/LGPL-2.1.txt',
+    'licenses/Apache-2.0.txt', 'licenses/MIT-heimdall.txt', 'licenses/Unlicense.txt',
+    'licenses/NOTICE-potatonv.txt', 'licenses/NOTICE-libusbdotnet.txt', 'licenses/NOTICE-libusb.txt',
+    'licenses/NOTICE-mtkclient.txt', 'licenses/NOTICE-heimdall.txt', 'licenses/NOTICE-platform-tools.txt',
+    'licenses/NOTICE-spd_dump.txt', 'licenses/NOTICE-pac-format.txt', 'licenses/NOTICE-dotnet.txt',
+    'licenses/NOTICE-vendor-blobs.txt',
+    'licenses/sources/PMKPotatoBridge/Program.cs', 'licenses/sources/PMKPotatoBridge/PMKPotatoBridge.csproj',
+    'licenses/sources/PMKPotatoBridge/README.md', 'licenses/sources/mtkclient/README.txt',
     # bundled license server (self-contained: coreclr.dll is what proves no runtime install is needed)
     'server/PMKLicenseServer.exe', 'server/PMKLicenseServer.dll', 'server/appsettings.json', 'server/coreclr.dll'
 )
@@ -143,7 +157,8 @@ $dependencyChecks = [ordered]@{
     'Python runtime' = @(Get-ChildItem -LiteralPath $output -Filter 'python.exe' -Recurse -File).Count -gt 0
     'Qualcomm EDL module' = @(Get-ChildItem -LiteralPath $output -Filter 'edl.py' -Recurse -File).Count -gt 0
     'Unisoc spd_dump' = @(Get-ChildItem -LiteralPath $output -Filter 'spd_dump.exe' -Recurse -File).Count -gt 0
-    'Unisoc PAC unpacker' = @(Get-ChildItem -LiteralPath $output -Filter 'unpac.exe' -Recurse -File).Count -gt 0
+    # No unpac.exe any more: the PAC is unpacked in-process by src/Spreadtrum/PacExtractor.cs, so nothing
+    # can be missing for that step. Proving it works needs a real PAC, which this check does not have.
 }
 $missing = @($dependencyChecks.Keys | Where-Object { !$dependencyChecks[$_] })
 $version = (Get-Item -LiteralPath (Join-Path $output 'PMKUnlocker.dll')).VersionInfo.FileVersion
@@ -194,9 +209,12 @@ $report = [ordered]@{
     selfContainedRuntime = Test-Path -LiteralPath (Join-Path $output 'hostfxr.dll')
     hardwareTested = $false
     cleanWindowsInstallTested = $false
-    redistributionTermsReviewed = $false
+    # Reviewed 2026-11-26: every bundled open-source component now has its licence text, a NOTICE and a
+    # source offer (THIRD_PARTY_NOTICES.md); PotatoNV is isolated behind the GPL-3.0 PMKPotatoBridge.
+    redistributionTermsReviewed = $true
+    vendorBlobRedistributionResolved = $false
     readyForShopDistribution = $false
-    note = 'Build/test success is not device compatibility certification. Resolve dependencies, document supported devices, review bundled component redistribution terms, and validate on clean Windows before distribution.'
+    note = 'Open-source components are licensed and documented; vendor/OEM blobs (fh_loader, QSaharaServer, DA/FDL loaders, firmware payloads) still have no distribution grant - see licenses/NOTICE-vendor-blobs.txt. Build/test success is not device compatibility certification; validate on clean Windows before distribution.'
 }
 $report | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $output 'release-check.json') -Encoding utf8
 Write-Output "Candidate: $output"

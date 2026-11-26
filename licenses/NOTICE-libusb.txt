@@ -1,0 +1,13 @@
+libusb - libusb-1.0.dll
+=======================
+
+Upstream : https://github.com/libusb/libusb
+Licence  : GNU Lesser General Public License v2.1 or later (LGPL-2.1-or-later).
+Shipped  : two unmodified copies of the library:
+
+  libusb-1.0.dll ............ 32-bit build used by LibUsbDotNet (Potato bridge and Samsung path)
+  spd\libusb-1.0.dll ....... 64-bit build used by spd_dump.exe
+
+The 32-bit copy came with the PotatoNV distribution; the 64-bit copy came with the spd_dump source
+tree. Neither is modified. Both can be replaced with your own build of the same name and bitness;
+the programs will use the replacement.

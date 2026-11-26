@@ -1,0 +1,50 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- PMKPotatoBridge - the GPL-3.0 half of the Huawei/Honor Kirin unlock.
+
+       Why this project exists: Potato.ImageFlasher.dll and Potato.Fastboot.dll come from
+       PotatoNV, which is GPL-3.0. Referencing them from the closed-source PMKUnlocker.exe made
+       the whole program a GPL combined work. This executable is now the only thing that links
+       them, it is itself GPL-3.0, and its complete source ships in licenses\sources\PMKPotatoBridge
+       (PMKUnlocker copies it there). PMKUnlocker runs it as a separate process and talks to it
+       over a line protocol, so the two programs stay independent works.
+
+       Build: dotnet build -c Release  (x86, matching the 32-bit Potato/libusb DLLs) -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <PlatformTarget>x86</PlatformTarget>
+    <AppendPlatformToOutputPath>false</AppendPlatformToOutputPath>
+    <AssemblyName>PMKPotatoBridge</AssemblyName>
+    <RootNamespace>PMKPotatoBridge</RootNamespace>
+    <Version>7.3.11</Version>
+    <FileVersion>7.3.11.0</FileVersion>
+    <InformationalVersion>7.3.11 GPL-3.0</InformationalVersion>
+    <Product>PMK Potato Bridge (GPL-3.0)</Product>
+    <Copyright>Copyright (C) 2026 PMK. GPL-3.0-or-later.</Copyright>
+    <ApplicationIcon>..\PMKUnlocker\pmk.ico</ApplicationIcon>
+    <!-- Console app: the parent reads stdout. No single-file/trimming: the libraries stay separate DLLs
+         so an operator can replace LibUsbDotNet/libusb (LGPL) with their own build. -->
+    <PublishSingleFile>false</PublishSingleFile>
+  </PropertyGroup>
+
+  <!-- The PotatoNV libraries live in the PMKUnlocker output folder, not here, so the bridge and the
+       main program share one copy. Private=false keeps bin\ free of duplicates. -->
+  <ItemGroup>
+    <Reference Include="Potato.Fastboot">
+      <HintPath>..\PMKUnlocker\libs\potato\Potato.Fastboot.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="Potato.ImageFlasher">
+      <HintPath>..\PMKUnlocker\libs\potato\Potato.ImageFlasher.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="LibUsbDotNet.LibUsbDotNet">
+      <HintPath>..\PMKUnlocker\libs\potato\LibUsbDotNet.LibUsbDotNet.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,77 @@
+PMK MOBILE TOOL - END USER LICENCE AGREEMENT
+============================================
+
+Version 7.3.11, effective 2026-11-26.
+
+Copyright (C) 2026 PMK. All rights reserved.
+
+PMK Mobile Tool ("the Software") is proprietary software. It is licensed, not sold. By installing,
+copying or using the Software you accept this agreement. If you do not accept it, do not install or
+use the Software.
+
+1. LICENCE GRANT
+   1.1 PMK grants you a non-exclusive, non-transferable licence to install and use the Software for
+       your own repair business or personal use, for the number of seats/activations you purchased.
+   1.2 Each activation key is bound to the computer it is activated on. You may move an activation to
+       a replacement computer through the process PMK provides.
+   1.3 You may make one copy of the Software for backup purposes, provided it carries this licence.
+
+2. RESTRICTIONS
+   2.1 You may not redistribute, sublicense, sell, rent, lease, lend or otherwise make the Software
+       available to third parties, in whole or in part, including through a "remote unlock" service
+       that hands the Software itself to the customer.
+   2.2 You may not reverse engineer, decompile or disassemble the Software, except to the extent that
+       applicable law expressly permits it despite this restriction.
+   2.3 You may not remove or alter any copyright, licence or attribution notice, including the files
+       in the licenses\ folder.
+   2.4 You may not circumvent, disable or share the licence/activation mechanism.
+
+3. THIRD-PARTY COMPONENTS
+   3.1 The Software includes third-party components that are licensed under their own terms. They are
+       listed in THIRD_PARTY_NOTICES.md, their licence texts are in the licenses\ folder, and the
+       corresponding source code is available as described in licenses\SOURCE-OFFER.txt.
+   3.2 Nothing in this agreement limits your rights under those third-party licences. Where this
+       agreement conflicts with a third-party licence for that component, the third-party licence
+       governs that component.
+
+4. DEVICE OPERATIONS AND LAWFUL USE
+   4.1 The Software performs operations (unlock, flash, erase, FRP removal, root) that can destroy
+       data and can render a device unusable. You are solely responsible for backups and for the
+       devices you connect.
+   4.2 You must have the owner's authorisation for every device you service, and you must obey the
+       laws of your jurisdiction. The Software must not be used on stolen devices or to defeat
+       security measures without the owner's consent.
+
+5. NO WARRANTY
+   5.1 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING
+       BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+       NON-INFRINGEMENT.
+   5.2 PMK does not warrant that the Software will work with every device, firmware or Windows build,
+       or that it will be uninterrupted or error-free.
+
+6. LIMITATION OF LIABILITY
+   6.1 TO THE MAXIMUM EXTENT PERMITTED BY LAW, PMK IS NOT LIABLE FOR ANY INDIRECT, INCIDENTAL,
+       SPECIAL, CONSEQUENTIAL OR PUNITIVE DAMAGES, OR FOR LOSS OF DATA, PROFITS OR BUSINESS, ARISING
+       OUT OF THE USE OF OR INABILITY TO USE THE SOFTWARE.
+   6.2 PMK's total liability under this agreement is limited to the amount you paid for the licence in
+       the twelve months before the claim.
+
+7. TERM AND TERMINATION
+   7.1 This licence runs for as long as your subscription or seat licence is valid.
+   7.2 It ends automatically if you breach it. On termination you must stop using the Software and
+       delete all copies you hold. Sections 2, 5, 6 and 8 survive termination.
+
+8. GENERAL
+   8.1 This agreement is the entire agreement about the Software and replaces any prior statement.
+   8.2 If a provision is held unenforceable, the rest stays in effect.
+   8.3 Questions about this licence: contact PMK through the support channel you purchased from.
+
+--------------------------------------------------------------------------------------------------
+Burmese summary (not a substitute for the English text):
+
+PMK Mobile Tool ကို PMK က လိုင်စင်ချပေးတာဖြစ်ပြီး ရောင်းချတာ မဟုတ်ပါ။ ဝယ်ယူထားတဲ့ seat
+အရေအတွက်အတွင်းသာ သုံးနိုင်သည်။ ပြန်ဖြန့်ခြင်း၊ ရောင်းချခြင်း၊ key မျှဝေခြင်း၊ licence
+စနစ်ကို ကျော်လွှားခြင်း မပြုရ။ third-party component များသည် သက်ဆိုင်ရာ လိုင်စင်အတိုင်း
+ဖြစ်ပြီး licenses\ folder ထဲတွင် အပြည့်အစုံ ပါသည်။ ဖုန်းပေါ်တွင် လုပ်ဆောင်ချက်များကြောင့်
+data ပျက်စီးနိုင်သဖြင့် backup ကို ကိုယ်တိုင်တာဝန်ယူရမည်။ ဖုန်းပိုင်ရှင်၏ ခွင့်ပြုချက်
+မရှိဘဲ မည်သည့်ဖုန်းကိုမျှ မလုပ်ရ။ အာမခံမရှိပါ။

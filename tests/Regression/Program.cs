@@ -5705,6 +5705,73 @@ try
           ApkInstallPolicy.VerifierKeys.Contains("package_verifier_enable"),
         "APK INSTALL: both verifier keys are turned off for the install, so the phone is put back as a pair");
 
+    // PAC container (Spreadtrum/Unisoc): 1220-byte header, partition count at 1080, table offset at 1084,
+    // then contiguous records (length, name, file name, size, payload offset) with the payloads elsewhere in
+    // the file. Built byte by byte here so the reader is proven without a real firmware file, which no
+    // checkout carries. The app used to shell out to an unpac.exe that was never shipped.
+    string BuildPac(string path, params (string Name, string File, byte[] Data, int Offset)[] parts)
+    {
+        const int recordLength = 2048;
+        const int table = 1220;
+        long end = table + (long)recordLength * parts.Length;
+        foreach (var p in parts) end = Math.Max(end, p.Offset + (long)p.Data.Length);
+        var bytes = new byte[end];
+        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(1080), parts.Length);
+        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(1084), table);
+        for (int i = 0; i < parts.Length; i++)
+        {
+            int at = table + i * recordLength;
+            BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(at), recordLength);
+            Encoding.Unicode.GetBytes(parts[i].Name).CopyTo(bytes, at + 4);
+            Encoding.Unicode.GetBytes(parts[i].File).CopyTo(bytes, at + 4 + 256 * 2);
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(at + 1540), (uint)parts[i].Data.Length);
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(at + 1552), (uint)parts[i].Offset);
+            parts[i].Data.CopyTo(bytes, parts[i].Offset);
+        }
+        File.WriteAllBytes(path, bytes);
+        return path;
+    }
+
+    string pac = BuildPac(Path.Combine(dir, "sample.pac"),
+        ("boot", "boot.img", new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 }, 4096),
+        ("recovery", "../../escape.bin", new byte[] { 9, 8, 7, 6, 5 }, 8192));
+    var pacList = PacExtractor.List(pac);
+    Check(pacList.Count == 2 && pacList[0].Name == "boot" && pacList[0].FileName == "boot.img" &&
+          pacList[0].Size == 8 && pacList[0].DataOffset == 4096 &&
+          pacList[1].Name == "recovery" && pacList[1].Size == 5 && pacList[1].DataOffset == 8192,
+        "PAC: the reader finds both partitions with their sizes and payload offsets");
+
+    string pacOut = Path.Combine(dir, "pac-out");
+    var pacLog = new List<string>();
+    var extracted = PacExtractor.Extract(pac, pacOut, pacLog.Add, _ => { });
+    Check(extracted.Count == 2 &&
+          File.ReadAllBytes(Path.Combine(pacOut, "boot.img")).SequenceEqual(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 }) &&
+          File.ReadAllBytes(Path.Combine(pacOut, "escape.bin")).SequenceEqual(new byte[] { 9, 8, 7, 6, 5 }),
+        "PAC: extraction writes each payload byte for byte into the output folder");
+    Check(!File.Exists(Path.Combine(dir, "escape.bin")),
+        "PAC: a file name in the table cannot escape the output folder");
+    Check(pacLog.Count == 2 && pacLog[0].Contains("boot"), "PAC: one log line per extracted partition");
+
+    string emptyPac = BuildPac(Path.Combine(dir, "empty.pac"), ("", "", Array.Empty<byte>(), 4096));
+    Check(PacExtractor.List(emptyPac).Count == 0, "PAC: a partition slot whose size is zero is skipped, not created");
+
+    string cutPac = Path.Combine(dir, "cut.pac");
+    File.WriteAllBytes(cutPac, File.ReadAllBytes(pac).AsSpan(0, 5000).ToArray());
+    bool cutRefused = false;
+    // Both failures are IOExceptions: a table that ends early (EndOfStreamException) and a payload offset
+    // past the end (InvalidDataException). Either way the reader refuses instead of writing a short file.
+    try { PacExtractor.List(cutPac); } catch (IOException) { cutRefused = true; }
+    Check(cutRefused, "PAC: a truncated file is refused instead of yielding a partial partition table");
+
+    string zeroPac = Path.Combine(dir, "zero.pac");
+    var zeroBytes = new byte[2048];
+    BinaryPrimitives.WriteInt32LittleEndian(zeroBytes.AsSpan(1080), 0);
+    BinaryPrimitives.WriteInt32LittleEndian(zeroBytes.AsSpan(1084), 1220);
+    File.WriteAllBytes(zeroPac, zeroBytes);
+    bool zeroRefused = false;
+    try { PacExtractor.List(zeroPac); } catch (InvalidDataException) { zeroRefused = true; }
+    Check(zeroRefused, "PAC: a header claiming no partitions is refused instead of returning an empty list");
+
     Console.WriteLine($"{passed} regression checks passed.");
     if (skipped > 0) Console.WriteLine($"{skipped} checks skipped (bundled tools not in this checkout).");
 

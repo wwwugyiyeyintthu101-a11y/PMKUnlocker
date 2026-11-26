@@ -1,0 +1,26 @@
+spd_dump.exe - Spreadtrum/Unisoc BROM/FDL downloader
+====================================================
+
+Upstream : https://github.com/iocodev/spd_dump (fork of https://github.com/TomKing062/spreadtrum_flash)
+Revision : 23c5ab211ca1e58e2fb8c70108d2bccfd0110925 (main, 2026-02-08)
+Licence  : The Unlicense - released into the public domain (Unlicense.txt). No conditions apply.
+Shipped  : spd\spd_dump.exe, built by PMK from that revision on 2026-11-26.
+
+Build
+-----
+Built with w64devkit 2.11.0 (GCC) as a 64-bit console program, libusb backend:
+
+    gcc -O2 -std=c99 -DUSE_LIBUSB=1 -DWIN32 \
+        -I Lib/libusb-1.0 -o spd_dump.exe spd_dump.c common.c \
+        Lib/libusb-1.0.lib -lsetupapi -lws2_32 -lole32 -luuid
+
+GITVER.h was generated with the branch and commit above so the program prints its provenance.
+
+No source change was made. The Channel9-driven x86 variant of the upstream project (BMPlatform.cpp,
+Wrapper.cpp) is not used: it needs the SPRD USB driver and a closed helper DLL, while the libusb
+build runs with the WinUSB/libusbK driver PMK already asks the operator to install.
+
+spd\libusb-1.0.dll (64-bit) is the copy from the same source tree; see NOTICE-libusb.txt.
+
+spd_dump is started as a separate process; its command line (fdl/exec/w/r/e/p/path/reset) is
+documented in the SPD tab and in SHOP_SETUP.md.

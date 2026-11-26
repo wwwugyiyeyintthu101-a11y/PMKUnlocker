@@ -34,6 +34,9 @@ internal static class SelfCheck
         ("heimdall.exe", new[] { "samsung/heimdall.exe", "heimdall.exe" }),
         ("libusb-1.0.dll", new[] { "libusb-1.0.dll", "samsung/libusb-1.0.dll" }),
         ("mtk.exe", new[] { "tools/mtkclient/mtk.exe" }),
+        // Bundled since 7.3.11 (Unlicense build, see THIRD_PARTY_NOTICES.md): the Unisoc SPD tab
+        // cannot flash anything without it, so a package missing it is a packaging fault.
+        ("spd_dump.exe", new[] { "spd/spd_dump.exe", "spd_dump.exe", "tools/spd_dump.exe" }),
     };
 
     // Reported but never failed: a shop that only does MTK work does not need these, and the tab says what is
@@ -42,8 +45,6 @@ internal static class SelfCheck
     {
         ("python.exe", new[] { "python.exe", "tools/python.exe", "python/python.exe" }),
         ("edl.py", new[] { "edl.py", "tools/edl.py", "edl/edl.py" }),
-        ("spd_dump.exe", new[] { "spd_dump.exe", "spd/spd_dump.exe", "tools/spd_dump.exe" }),
-        ("unpac.exe", new[] { "unpac.exe", "spd/unpac.exe", "tools/unpac.exe" }),
     };
 
     internal static int Run(string[] args)

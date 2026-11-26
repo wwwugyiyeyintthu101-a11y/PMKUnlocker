@@ -22,6 +22,21 @@ approved tool inventory when cloning; do not replace missing tools with an empty
 manifest. The per-process PowerShell execution setting in the build does not
 change machine-wide execution policy.
 
+## Third-party licensing in the build
+
+`PMKUnlocker.csproj` has a `ProjectReference` to `PMKPotatoBridge` with `ReferenceOutputAssembly=false`: the
+bridge is built first, then its exe/dll/deps/runtimeconfig are copied next to `PMKUnlocker.exe`. The bridge is
+the only program that links PotatoNV (GPL-3.0); see `THIRD_PARTY_NOTICES.md` section 1 before touching it.
+
+- the bridge's own sources are copied into `licenses\sources\PMKPotatoBridge\` on every build, and
+  `licenses\` plus the root `LICENSE` are copied as `licenses\` / `LICENSE.txt`
+- `scripts\check_release.ps1` and `scripts\release_preflight.ps1` list all of them, so a licence file cannot
+  vanish from a release silently
+- a new third-party component needs its licence text, a `licenses\NOTICE-*.txt`, a row in
+  `THIRD_PARTY_NOTICES.md`, the file lists in both scripts, then a rebuilt `integrity.json`
+- never add a GPL library as a `<Reference>` here; put the code that calls it in `PMKPotatoBridge` or another
+  separate GPL program
+
 ## Clean Windows install test
 
 `scripts/check_release.ps1` proves the package is complete. It cannot prove the package runs on a machine that
@@ -43,7 +58,7 @@ flipping `cleanWindowsInstallTested` — never claim it from a green build.
 □ plug an MTK phone in BROM → the COM port appears (this is where a missing Preloader/VCOM driver shows up)
 □ NATIVE tab: present only when mtk\boot-profiles was copied in; absent and quiet when it was not
 □ QC tab with no edl.py/python: every button fails with a sentence, never a crash
-□ SPD tab with no spd_dump/unpac: the tab says what to put in the tool folder
+□ SPD tab with spd\spd_dump.exe removed: the tab names the missing file instead of failing silently
 □ close the app → the hidden license server keeps running; reopen → no second server, no port error
 □ uninstall → %LOCALAPPDATA%\Programs\PMKMobileTool is gone; %LOCALAPPDATA%\PMKMobileTool (data) is kept
 □ reinstall over the top → settings and login survive
@@ -51,7 +66,8 @@ flipping `cleanWindowsInstallTested` — never claim it from a green build.
 
 Two prerequisites that are deliberately *not* bundled, and therefore belong in this test rather than in the
 installer: the MediaTek Preloader/VCOM driver and the Qualcomm QDLoader 9008 driver (`scripts/mtk_driver_report.ps1`
-reports the current state), and the optional Python/`edl.py` and Unisoc `spd_dump`/`unpac` engines.
+reports the current state), and the optional Python/`edl.py` engine. `spd_dump.exe` and the PAC reader are
+bundled, so the SPD tab works on a fresh install.
 
 On the packaged folder itself, `PMKUnlocker.exe --self-check` re-hashes every packed file, resolves each
 required tool, parses the catalogs and audits any installed recipe — no phone, no window, exit 0 or 1. The app

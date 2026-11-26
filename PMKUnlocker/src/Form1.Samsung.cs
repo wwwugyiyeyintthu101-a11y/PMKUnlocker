@@ -517,7 +517,7 @@ namespace PMKUnlocker
             try { if (tempDir != null && Directory.Exists(tempDir)) Directory.Delete(tempDir, true); } catch { }
         }
 
-        // ---- Spreadtrum: PAC → unpac (extract) + spd_dump (flash) ----
+        // ---- Spreadtrum: PAC → in-process extract (PacExtractor) + spd_dump (flash) ----
         // spd_dump ရဲ့ တကယ့် CLI (prebuilt/stable build ရဲ့ `-h` အတိုင်း):
         //   spd_dump [OPTIONS] [COMMANDS] [EXIT COMMANDS]
         //     --wait <sec>                              device ကို စောင့်တဲ့ အချိန်
@@ -529,7 +529,8 @@ namespace PMKUnlocker
         //     p|print                                   partition list ပြ
         //     reset / reboot-fastboot ...               exit commands
         //   • ဒီ build မှာ --serialport / --pac flag မရှိဘူး — port ကို driver/libusb က auto ရှာတယ်။
-        //   • PAC ကို အရင် unpac.exe နဲ့ ဖြည်ရတယ် (FDL1/FDL2 + partition images ရမယ်)။
+        //   • PAC ကို PMKUnlocker ကိုယ်တိုင် ဖြည်တယ် (PacExtractor) — external unpac.exe မလိုပါ။
+        //     ရလာတဲ့ FDL1/FDL2 + partition images တွေကို ဒီ folder ထဲမှာ သိမ်းပြီး flash လုပ်တယ်။
         //   • FDL load address တွေက chip အလိုက် ကွာတတ်တာမို့ env နဲ့ ချိန်လို့ရတယ်:
         //       PMK_SPD_FDL1_ADDR (default 0x5000), PMK_SPD_FDL2_ADDR (default 0x9efffe00),
         //       PMK_SPD_WAIT (default 300), PMK_SPD_EXTRA (command အစမှာ ထပ်ထည့်)

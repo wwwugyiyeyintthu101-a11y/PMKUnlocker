@@ -1,0 +1,31 @@
+Vendor tools and firmware blobs - NO LICENCE GRANT FOUND
+=======================================================
+
+This is the honest list of what PMK ships that PMK has no licence to license. These files come from
+chip vendors and OEM service tools. They were found in the package with no accompanying licence
+text, and PMK does not claim any right to them.
+
+  fh_loader.exe, QSaharaServer.exe ......... Qualcomm (flashing helpers from Qualcomm's tools)
+  edl\*, mtk\*, loader/DA files ........... vendor download agents, Firehose/FDL loaders
+  samsung\* service files ................. Samsung service binaries and firmware tables
+  bootloader/boot-profile payloads ........ OEM-supplied images
+  KernelSU / DirtyFrag / GhostLock payloads  community payloads, each with its own upstream terms
+  huawei-drivers\ ......................... Huawei driver package (used on the operator's PC only)
+
+What this means for a shop
+--------------------------
+Possession of these files is not the same as permission to redistribute them. If you copy PMK's
+program folder to someone else, or install it on a customer's PC, you may be redistributing vendor
+material without a licence. PMK's EULA only covers PMK's own code.
+
+Options, in order of preference:
+
+  1. Have the operator supply the vendor tools and loaders (SHOP_SETUP.md explains where each
+     program looks for them). The tool keeps working; the package stops carrying them.
+  2. Obtain written distribution permission from the vendor/OEM for the exact files you ship.
+  3. Keep shipping them and accept the risk - PMK records that this decision was made knowingly.
+
+Opening files and testing whether they happen to be redistributable is not a decision PMK can make
+for the shop. This notice exists so that the choice is explicit rather than accidental.
+
+Status: UNRESOLVED - recorded in THIRD_PARTY_NOTICES.md and ROADMAP.md section 10.

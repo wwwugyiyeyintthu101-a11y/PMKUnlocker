@@ -11,9 +11,9 @@
     <!-- Platform=x86 ဖြစ်ပေမဲ့ output ကို bin\Debug\net8.0-windows မှာ တစ်သမတ်တည်း ထားမယ်
          (CI, BUILDING.md နဲ့ tools က ဒီ path ကို မှီခိုထားတယ်) -->
     <AppendPlatformToOutputPath>false</AppendPlatformToOutputPath>
-    <Version>7.3.10</Version>
-    <FileVersion>7.3.10.0</FileVersion>
-    <InformationalVersion>7.3.10</InformationalVersion>
+    <Version>7.3.11</Version>
+    <FileVersion>7.3.11.0</FileVersion>
+    <InformationalVersion>7.3.11</InformationalVersion>
     <Product>PMK Mobile Tool</Product>
     <AssemblyTitle>PMK Mobile Tool</AssemblyTitle>
     <ApplicationIcon>pmk.ico</ApplicationIcon>
@@ -49,21 +49,94 @@
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
   </ItemGroup>
 
-  <!-- Huawei/Honor Kirin bootloader unlock — PotatoNV-next ရဲ့ core library တွေ -->
+  <!-- PotatoNV (GPL-3.0) DLLs are NOT referenced here any more.
+       Linking them into this closed-source assembly made the whole program a GPL combined work.
+       They are loaded only by PMKPotatoBridge.exe, a separate GPL-3.0 program built from
+       ..\PMKPotatoBridge (its complete source ships in licenses\sources\PMKPotatoBridge), and they
+       ship beside it so that program has something to load. The main program calls the bridge
+       through its command line, which keeps the two works independent (THIRD_PARTY_NOTICES.md).
+
+       LibUsbDotNet stays referenced: it is LGPL-3.0, and SamsungSoftBrick.cs uses it directly.
+       The LGPL allows that as long as the DLL can be replaced, which it can (it is a plain file
+       next to the exe). -->
   <ItemGroup>
-    <Reference Include="Potato.ImageFlasher">
-      <HintPath>libs\potato\Potato.ImageFlasher.dll</HintPath>
-      <Private>true</Private>
-    </Reference>
-    <Reference Include="Potato.Fastboot">
-      <HintPath>libs\potato\Potato.Fastboot.dll</HintPath>
-      <Private>true</Private>
-    </Reference>
     <Reference Include="LibUsbDotNet.LibUsbDotNet">
       <HintPath>libs\potato\LibUsbDotNet.LibUsbDotNet.dll</HintPath>
       <Private>true</Private>
     </Reference>
+    <None Remove="libs\potato\Potato.Fastboot.dll" />
+    <None Remove="libs\potato\Potato.ImageFlasher.dll" />
+    <Content Include="libs\potato\Potato.Fastboot.dll">
+      <TargetPath>Potato.Fastboot.dll</TargetPath>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
+    <Content Include="libs\potato\Potato.ImageFlasher.dll">
+      <TargetPath>Potato.ImageFlasher.dll</TargetPath>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
   </ItemGroup>
+
+  <!-- The GPL bridge: built first (ordering only, ReferenceOutputAssembly=false), then its exe and
+       runtime files are copied next to PMKUnlocker.exe. Its own sources are copied into
+       licenses\sources\PMKPotatoBridge because the GPL requires shipping the source that builds it. -->
+  <ItemGroup>
+    <ProjectReference Include="..\PMKPotatoBridge\PMKPotatoBridge.csproj">
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <Private>false</Private>
+      <SkipGetTargetFrameworkProperties>false</SkipGetTargetFrameworkProperties>
+    </ProjectReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="..\PMKPotatoBridge\src\**\*.cs" Exclude="..\PMKPotatoBridge\src\**\bin\**;..\PMKPotatoBridge\src\**\obj\**">
+      <Link>licenses\sources\PMKPotatoBridge\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
+    <Content Include="..\PMKPotatoBridge\PMKPotatoBridge.csproj;..\PMKPotatoBridge\README.md">
+      <Link>licenses\sources\PMKPotatoBridge\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
+    <Content Include="..\licenses\**\*">
+      <Link>licenses\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
+    <Content Include="..\LICENSE">
+      <Link>LICENSE.txt</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
+  </ItemGroup>
+
+  <Target Name="CopyPotatoBridge" AfterTargets="Build" BeforeTargets="WriteBuildIntegrity" Condition="'$(DesignTimeBuild)' != 'true'">
+    <PropertyGroup>
+      <_PotatoBridgeDir>$(MSBuildThisFileDirectory)..\PMKPotatoBridge\bin\$(Configuration)\net8.0-windows\</_PotatoBridgeDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <_PotatoBridgeFile Include="$(_PotatoBridgeDir)PMKPotatoBridge.exe" Condition="Exists('$(_PotatoBridgeDir)PMKPotatoBridge.exe')" />
+      <_PotatoBridgeFile Include="$(_PotatoBridgeDir)PMKPotatoBridge.dll" Condition="Exists('$(_PotatoBridgeDir)PMKPotatoBridge.dll')" />
+      <_PotatoBridgeFile Include="$(_PotatoBridgeDir)PMKPotatoBridge.deps.json" Condition="Exists('$(_PotatoBridgeDir)PMKPotatoBridge.deps.json')" />
+      <_PotatoBridgeFile Include="$(_PotatoBridgeDir)PMKPotatoBridge.runtimeconfig.json" Condition="Exists('$(_PotatoBridgeDir)PMKPotatoBridge.runtimeconfig.json')" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_PotatoBridgeFile)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
+
+  <Target Name="CopyPotatoBridgeToPublish" AfterTargets="Publish" BeforeTargets="WritePublishIntegrity">
+    <PropertyGroup>
+      <_PotatoBridgeDir>$(MSBuildThisFileDirectory)..\PMKPotatoBridge\bin\$(Configuration)\net8.0-windows\</_PotatoBridgeDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <_PotatoBridgePublishFile Include="$(_PotatoBridgeDir)PMKPotatoBridge.exe" Condition="Exists('$(_PotatoBridgeDir)PMKPotatoBridge.exe')" />
+      <_PotatoBridgePublishFile Include="$(_PotatoBridgeDir)PMKPotatoBridge.dll" Condition="Exists('$(_PotatoBridgeDir)PMKPotatoBridge.dll')" />
+      <_PotatoBridgePublishFile Include="$(_PotatoBridgeDir)PMKPotatoBridge.deps.json" Condition="Exists('$(_PotatoBridgeDir)PMKPotatoBridge.deps.json')" />
+      <_PotatoBridgePublishFile Include="$(_PotatoBridgeDir)PMKPotatoBridge.runtimeconfig.json" Condition="Exists('$(_PotatoBridgeDir)PMKPotatoBridge.runtimeconfig.json')" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_PotatoBridgePublishFile)" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" />
+  </Target>
 
   <!-- libusb-1.0.dll (32-bit) ကို exe ဘေးကို copy — Potato.Fastboot က P/Invoke နဲ့ ခေါ်တယ် -->
   <ItemGroup>

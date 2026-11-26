@@ -1,0 +1,30 @@
+mtkclient - mtk.exe
+===================
+
+Upstream : https://github.com/bkerler/mtkclient (GPL-3.0)
+Revision : ebe450da (2026-08-16), rebuilt by PMK on 2026-11-14.
+
+Licence
+-------
+GPL-3.0. An earlier version of this notice said MIT; that was wrong. mtkclient's LICENSE is the GNU
+General Public License v3.0, so the executable PMK ships is a GPL-3.0 work.
+
+Separate process
+-----------------
+mtk.exe is a standalone command-line program. PMKUnlocker.exe starts it with arguments and reads its
+output; it does not link against its code. Distributing them together on the same medium is
+distribution of two independent works (GPL-3.0 section 5, aggregation), not a combined work.
+
+Patches PMK applied to the upstream source
+-------------------------------------------
+PMK does not ship unmodified mtkclient. The exact revision and every patch are recorded in
+mtkclient-lock.json and summarised in licenses\sources\mtkclient\README.txt: larger USB write
+chunks (dsize 0x200 -> 0x10000), reduced packet-length logging, shlex-based multi/script parsing,
+and a reset path that boots the device's own preloader instead of a stub.
+
+Because the binary is built from modified GPL source, the complete corresponding source must be
+available. It is offered under SOURCE-OFFER.txt - keep PMK's mtkclient build tree and patch files
+archived for at least three years; the pinned upstream revision plus those patches reproduce it.
+
+mtkclient is used unchanged in spirit: it is a flashing tool for MediaTek devices, and PMK uses its
+documented CLI.

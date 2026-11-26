@@ -2,39 +2,52 @@
   "schema": 1,
   "bundledInventory": {
     "path": "PMKUnlocker/bundled-tools/integrity.json",
-    "sha256": "9eed5c2b0f020868ae6f042e5ac7ab276601ed2d9da66f8181e3c043fa1cf666",
-    "entries": 1166
+    "sha256": "0a1499fbb6bcb64d9184453bcf48bb5cc3a0589cb655228b105e814808021715",
+    "entries": 1167
   },
   "libraries": [
     {
       "path": "PMKUnlocker/libs/potato/libusb-1.0.dll",
       "target": "libusb-1.0.dll",
       "sha256": "1269e6338da5ee738b4b4a24c091773a56559f0b515d002624e675e854c3ea3a",
-      "versionStatus": "Existing checked-in binary; upstream release and redistribution approval still require review"
+      "versionStatus": "libusb-1.0 (32-bit) under LGPL-2.1-or-later; unmodified, replaceable beside the exe; see licenses/NOTICE-libusb.txt"
     },
     {
       "path": "PMKUnlocker/libs/potato/LibUsbDotNet.LibUsbDotNet.dll",
       "target": "LibUsbDotNet.LibUsbDotNet.dll",
       "sha256": "b6de87ff6fdde6d0a245ef37fe81fac49523c35115c61bc002e4935d99875508",
-      "versionStatus": "Existing checked-in binary; upstream release and redistribution approval still require review"
+      "versionStatus": "LibUsbDotNet under LGPL-3.0; unmodified and replaceable; used by the Samsung path and the GPL bridge; see licenses/NOTICE-libusbdotnet.txt"
     },
     {
       "path": "PMKUnlocker/libs/potato/Potato.Fastboot.dll",
       "target": "Potato.Fastboot.dll",
       "sha256": "00cf20e4d4bc5d822568637a10a87c7b06a62554b653394d57446ad461d8600f",
-      "versionStatus": "Existing checked-in binary; upstream release and redistribution approval still require review"
+      "versionStatus": "PotatoNV under GPL-3.0; loaded only by the GPL-3.0 PMKPotatoBridge.exe, never linked into PMKUnlocker; see licenses/NOTICE-potatonv.txt"
     },
     {
       "path": "PMKUnlocker/libs/potato/Potato.ImageFlasher.dll",
       "target": "Potato.ImageFlasher.dll",
       "sha256": "b0e4ff754a5d1a1e281c5d94305b4dac0a7e5931e8e2532184ec8913c81ffa36",
-      "versionStatus": "Existing checked-in binary; upstream release and redistribution approval still require review"
+      "versionStatus": "PotatoNV under GPL-3.0; loaded only by the GPL-3.0 PMKPotatoBridge.exe, never linked into PMKUnlocker; see licenses/NOTICE-potatonv.txt"
+    },
+    {
+      "path": "PMKUnlocker/bundled-tools/spd/spd_dump.exe",
+      "target": "spd/spd_dump.exe",
+      "sha256": "4ad9621d86ea3bc35632efb9150df5dd9abdddd6c8c6d5d01c7760b1a0ecedc8",
+      "versionStatus": "Built by PMK with w64devkit 2.11.0 from iocodev/spd_dump @ 23c5ab21 (Unlicense/public domain), libusb backend, no source change; see licenses/NOTICE-spd_dump.txt"
+    },
+    {
+      "path": "PMKUnlocker/bundled-tools/spd/libusb-1.0.dll",
+      "target": "spd/libusb-1.0.dll",
+      "sha256": "5072054cb3002ae071f382ad5c2c2b0092d9451c537d0c13444c2b6f968f7251",
+      "versionStatus": "64-bit libusb-1.0 under LGPL-2.1-or-later, from the spd_dump source tree; unmodified; see licenses/NOTICE-libusb.txt"
     }
   ],
   "optionalBackends": {
     "mtkclient": "Bundled local CLI 2.2.9 (bkerler/mtkclient @ ebe450da, 2026-08-16); files pinned in mtkclient-lock.json; reset path hardware-validated on MT6765 (2026-10-27, see the lock file's hardwareValidationNote)",
     "python": "External, not bundled; supply a complete environment rather than python.exe alone",
-    "edl.py": "External, not bundled; dependencies and approved loader must be configured"
+    "edl.py": "External, not bundled; dependencies and approved loader must be configured",
+    "unpac": "Not needed and not bundled: PAC extraction is built into PMKUnlocker (src/Spreadtrum/PacExtractor.cs, PMK code, format documented by Apache-2.0 pacextractor); see licenses/NOTICE-pac-format.txt"
   },
   "note": "Locks the current file bytes, not device compatibility or redistribution permission. Update only after reviewing replacement source and licenses."
 }

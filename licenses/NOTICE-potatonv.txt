@@ -1,0 +1,27 @@
+PotatoNV - Potato.Fastboot.dll, Potato.ImageFlasher.dll
+======================================================
+
+Upstream : https://github.com/mashed-potatoes/PotatoNV (the repository redirects to
+           https://github.com/kitsuned/PotatoNV; branch master, revision ef04f292 at the time of
+           this review)
+Licence  : GNU General Public License v3.0 (GPL-3.0). The repository's licence metadata reports
+           GPL-3.0 and the source files carry the GPLv3 header.
+Shipped  : the two DLLs, unmodified, next to PMKUnlocker.exe.
+
+How PMK uses them, and why it matters
+-------------------------------------
+These libraries are a combined work with whatever program links them. PMKUnlocker.exe used to
+reference them directly, which made the whole (closed-source) program a GPL work - a licence PMK
+cannot meet for the rest of the tool.
+
+Since 7.3.11 the only program that links them is PMKPotatoBridge.exe, which is itself released
+under GPL-3.0 and whose complete source is shipped in licenses\sources\PMKPotatoBridge. PMKUnlocker
+starts that program as a separate process and communicates with it through a documented text/JSON
+protocol, so the proprietary program is not a derivative work of the GPL libraries.
+
+Licensees may replace these DLLs with their own builds of PotatoNV (the licence allows that);
+PMKPotatoBridge will load whatever Potato.Fastboot.dll / Potato.ImageFlasher.dll is beside it,
+provided the API matches.
+
+The exact upstream revision these DLLs were built from is not recorded in the binary. The GPL
+source offer in SOURCE-OFFER.txt covers them.

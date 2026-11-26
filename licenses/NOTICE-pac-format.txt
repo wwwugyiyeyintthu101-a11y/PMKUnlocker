@@ -1,0 +1,16 @@
+PAC container format - format reference only (no code shipped)
+==============================================================
+
+The Spreadtrum/Unisoc .pac reader in PMKUnlocker (src\Spreadtrum\PacExtractor.cs) is PMK's own C#
+code. The layout it implements - a fixed header followed by a table of partition records whose
+payloads live at absolute offsets - was taken from the documentation and source of:
+
+    pacextractor, https://github.com/rifsxd/pacextractor, Apache License 2.0, commit 56cd7d3
+
+No pacextractor code is copied or linked into PMK Mobile Tool, and no pacextractor binary is
+shipped. PMK's reader adds 64-bit offsets and validates every record against the file length, so it
+also handles PAC files larger than 2 GB. The attribution is recorded because the format knowledge
+came from that project, which Apache-2.0 expects to be acknowledged.
+
+A PAC that this reader cannot parse can always be extracted with the vendor's own tool and flashed
+as a folder of images.

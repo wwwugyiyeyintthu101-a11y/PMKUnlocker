@@ -1,0 +1,14 @@
+LibUsbDotNet - LibUsbDotNet.LibUsbDotNet.dll
+============================================
+
+Upstream : https://github.com/LibUsbDotNet/LibUsbDotNet
+Licence  : GNU Lesser General Public License v3.0 (LGPL-3.0).
+Shipped  : the assembly, unmodified, next to PMKUnlocker.exe.
+
+Used by PMKUnlocker for the Samsung USB path (SamsungSoftBrick.cs) and by PMKPotatoBridge for the
+Kirin path. LGPL-3.0 allows an application with a different licence to use the library dynamically,
+provided the user can replace the library; shipping it as a plain DLL in the program folder gives
+that freedom. The library is not statically linked and its source is not modified.
+
+To exercise that freedom, drop your own build of LibUsbDotNet.LibUsbDotNet.dll into the program
+folder (keep the file name). Keep libusb-1.0.dll compatible with it (see NOTICE-libusb.txt).
