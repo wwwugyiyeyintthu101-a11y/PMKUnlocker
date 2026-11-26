@@ -59,6 +59,12 @@
        LibUsbDotNet stays referenced: it is LGPL-3.0, and SamsungSoftBrick.cs uses it directly.
        The LGPL allows that as long as the DLL can be replaced, which it can (it is a plain file
        next to the exe). -->
+  <!-- Rounded display face for the login screen (Fredoka One, SIL OFL). Embedded, not shipped as a
+       loose file, so the package inventory stays unchanged. -->
+  <ItemGroup>
+    <EmbeddedResource Include="assets\FredokaOne-Regular.ttf" />
+  </ItemGroup>
+
   <ItemGroup>
     <Reference Include="LibUsbDotNet.LibUsbDotNet">
       <HintPath>libs\potato\LibUsbDotNet.LibUsbDotNet.dll</HintPath>
