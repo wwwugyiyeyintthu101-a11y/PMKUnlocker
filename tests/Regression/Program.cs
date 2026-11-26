@@ -5772,6 +5772,49 @@ try
     try { PacExtractor.List(zeroPac); } catch (InvalidDataException) { zeroRefused = true; }
     Check(zeroRefused, "PAC: a header claiming no partitions is refused instead of returning an empty list");
 
+    // FDL loader cache: vendor loaders are not ours to ship, so the shop supplies them once and the tool
+    // keeps a copy under spd\loaders\<chip> - that copy is what lets FRP (Diag) run with no PAC next time.
+    Check(SpdLoaderStore.FolderName("SC6531E") == "SC6531E" &&
+          SpdLoaderStore.FolderName("  ") == SpdLoaderStore.ImportedModel &&
+          SpdLoaderStore.FolderName("SC.65/31") == "SC_65_31",
+        "FDL STORE: a chip name becomes one safe folder name, and an unknown chip still gets a folder");
+
+    string appRoot = Path.Combine(dir, "app");
+    Directory.CreateDirectory(appRoot);
+    string fdlSrc = Path.Combine(dir, "vendor-bin");
+    Directory.CreateDirectory(fdlSrc);
+    File.WriteAllBytes(Path.Combine(fdlSrc, "fdl1-sign.bin"), new byte[] { 1, 1, 1 });
+    File.WriteAllBytes(Path.Combine(fdlSrc, "fdl2-sign.bin"), new byte[] { 2, 2, 2 });
+    string savedDir = SpdLoaderStore.TrySaveFromFolder(appRoot, "SC6531E", fdlSrc) ?? "";
+    Check(savedDir.EndsWith(Path.Combine("spd", "loaders", "SC6531E"), StringComparison.OrdinalIgnoreCase) &&
+          File.ReadAllBytes(Path.Combine(savedDir, "fdl1-sign.bin")).SequenceEqual(new byte[] { 1, 1, 1 }) &&
+          File.ReadAllBytes(Path.Combine(savedDir, "fdl2-sign.bin")).SequenceEqual(new byte[] { 2, 2, 2 }),
+        "FDL STORE: a vendor folder's pair is copied into spd\\loaders\\<chip> byte for byte");
+
+    string halfA = Path.Combine(dir, "half-a");
+    Directory.CreateDirectory(halfA);
+    File.WriteAllBytes(Path.Combine(halfA, "fdl1.bin"), new byte[] { 3 });
+    string halfB = Path.Combine(dir, "half-b");
+    Directory.CreateDirectory(halfB);
+    File.WriteAllBytes(Path.Combine(halfB, "fdl2.bin"), new byte[] { 4 });
+    Check(SpdLoaderStore.TrySavePair(appRoot, "SC6531E", Path.Combine(halfA, "fdl1.bin"),
+              Path.Combine(halfB, "fdl2.bin")) == null,
+        "FDL STORE: halves from two folders are refused, so a cache cannot mix chipsets");
+
+    string nested = Path.Combine(dir, "ResearchDownload", "Bin");
+    Directory.CreateDirectory(nested);
+    File.WriteAllBytes(Path.Combine(nested, "fdl1.bin"), new byte[] { 5 });
+    File.WriteAllBytes(Path.Combine(nested, "fdl2.bin"), new byte[] { 6 });
+    FdlPair? nestedPair = SpdLoaderStore.FindPair(Path.Combine(dir, "ResearchDownload"));
+    Check(nestedPair is not null && nestedPair.Folder == nested,
+        "FDL STORE: a vendor tree is searched below the top level (ResearchDownload\\Bin)");
+
+    string onlyFdl1 = Path.Combine(dir, "only-fdl1");
+    Directory.CreateDirectory(onlyFdl1);
+    File.WriteAllBytes(Path.Combine(onlyFdl1, "fdl1.bin"), new byte[] { 7 });
+    Check(SpdLoaderStore.TrySaveFromFolder(appRoot, "X", onlyFdl1) == null,
+        "FDL STORE: a folder with only FDL1 saves nothing instead of a half pair");
+
     Console.WriteLine($"{passed} regression checks passed.");
     if (skipped > 0) Console.WriteLine($"{skipped} checks skipped (bundled tools not in this checkout).");
 

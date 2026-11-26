@@ -15,8 +15,10 @@ This is a release candidate. Device operations still require validation on the m
    - Qualcomm: a Python environment with the EDL module dependencies, and `edl.py`. Select the appropriate loader using the existing Qualcomm controls.
    - Spreadtrum/Unisoc: nothing to install. `spd_dump.exe` and its `libusb-1.0.dll` are bundled in `spd\`,
      and PMK unpacks the PAC itself — no `unpac.exe` and no ResearchDownload needed. FDL1/FDL2 come out of
-     the chosen PAC automatically, so the Loader row can stay on "Auto (PAC FDL)"; pick files there only
-     when you flash without a PAC.
+     the chosen PAC automatically, so the Loader row can stay on "Auto (PAC FDL)". The first time a SPD
+     action runs with nothing cached, the tool offers one setup step - a PAC, or the vendor tool's folder
+     (e.g. `ResearchDownload\Bin`) - and copies the pair into `spd\loaders\<chip>\`. After that FRP,
+     Userlock and partition work run from a single click with no PAC and no loader pick.
    - HiSilicon: a compatible bootloader package through the existing Bootloaders control.
 5. Configure the license service using **Server settings** on the login screen.
    Supply the administrator's HTTPS address. No production service is bundled or

@@ -84,6 +84,7 @@ namespace PMKUnlocker
             spdExtractDir = dir;
             spdPacExtractedFrom = spdFirmwareFile;
             Log("[OK] PAC extracted: " + partitions + " partitions -> " + dir, Color.LightGreen);
+            CacheExtractedFdl();
             return true;
         }
 
@@ -214,42 +215,84 @@ namespace PMKUnlocker
             return true;
         }
 
-        // FDL မရှိရင် PAC ဖိုင်ကို တစ်ချက်ရွေးခိုင်းပြီး FDL1/FDL2 ကို အလိုအလျောက် ထုတ်ယူတယ်။
-        // ဒါကြောင့် Loader row မှာ ဘာမှ ရွေးစရာ မလိုတော့ပါ (ကိုယ်တိုင် ရွေးထားရင် အဲ့ဒါကို ဦးစားပေးတယ်)။
+        // FDL1/FDL2 ကို လူက မရွေးရအောင် အစီအစဉ်လိုက် ယူတယ်: cache → vendor folder (auto) → PAC → vendor folder (folder ရွေး)။
+        // တစ်ခါ ရပြီးရင် spd\loaders\<chip>\ ထဲ သိမ်းထားတာမို့ နောက် FRP/Flash ကို PAC မရွေးဘဲ တိုက်ရိုက် နှိပ်လို့ ရတယ်။
         private async Task<bool> EnsureSpdFdlReadyAsync()
         {
             if (TryLocateSpdFdl(out _, out _)) return true;
 
             if (!string.IsNullOrEmpty(spdFirmwareFile) && File.Exists(spdFirmwareFile))
                 await EnsurePacExtractedAsync();
-
             if (TryLocateSpdFdl(out string f1, out string f2))
             {
                 Log("[i] Auto FDL: " + Path.GetFileName(f1) + " + " + Path.GetFileName(f2), Color.Gray);
+                CacheExtractedFdl();
+                return true;
+            }
+
+            // ဒီ PC မှာ ရှိပြီးသား ResearchDownload / Spreadtrum folder ကို တိတ်တဆိတ် ရှာ (folder မရွေးခိုင်း)
+            string auto = SpdLoaderStore.AutoImport(Application.StartupPath, _spdSelectedModel) ?? "";
+            if (!string.IsNullOrEmpty(auto) && TryLocateSpdFdl(out f1, out f2))
+            {
+                Log("[i] FDL imported from vendor tool: " + auto, Color.Gray);
                 return true;
             }
 
             bool pickPac = ConfirmDialog.Show(
-                "FDL1/FDL2 loader မတွေ့ပါ။\n\n" +
-                "Yes နှိပ်ရင် 📂 PAC ဖိုင်ကို အခု ရွေးပြီး FDL1/FDL2 ကို အလိုအလျောက် ထုတ်ပေးမယ်။\n" +
-                "No ဆိုရင် Loader row မှာ FDL1/FDL2 ဖိုင်နှစ်ခုကို ကိုယ်တိုင် ရွေးပါ။\n\n" +
-                "No FDL1/FDL2 loader found. Yes = pick the PAC now and extract the loaders automatically; " +
-                "No = choose both Loader files yourself.",
+                "FDL1/FDL2 loader မရှိသေးပါ။\n\n" +
+                "Yes  = 📂 PAC ဖိုင်ရွေး (PAC ထဲက FDL ကို ထုတ်ပြီး သိမ်းထားမယ်)\n" +
+                "No   = 📁 ResearchDownload/vendor folder ရွေး (FDL1/FDL2 ကို copy ပြီး သိမ်းထားမယ်)\n\n" +
+                "တစ်ခါ သိမ်းပြီးရင် နောက်ပိုင်း FRP/Flash ကို PAC မရွေးဘဲ တိုက်ရိုက် နှိပ်လို့ ရပါမယ်။\n\n" +
+                "No FDL1/FDL2 cached yet. Yes = pick a PAC (loaders are extracted and cached); " +
+                "No = point at the vendor tool folder (loaders are copied and cached). After that, FRP/flash " +
+                "needs no PAC and no manual pick.",
                 "FDL loader", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
-            if (!pickPac)
+
+            if (pickPac)
             {
-                Log("[x] FDL1/FDL2 loader မရှိသေးပါ — PAC ဖိုင် သို့မဟုတ် Loader ကို ရွေးပါ။", Color.Red);
-                return false;
+                if (!await PickSpdPacAsync()) return false;
+                CacheExtractedFdl();
+            }
+            else
+            {
+                using (FolderBrowserDialog fbd = new FolderBrowserDialog
+                {
+                    Description = "FDL1/FDL2 ပါတဲ့ folder ရွေးပါ (ဥပမာ ResearchDownload\\Bin)"
+                })
+                {
+                    if (fbd.ShowDialog() != DialogResult.OK) return false;
+                    string saved = SpdLoaderStore.TrySaveFromFolder(
+                        Application.StartupPath, _spdSelectedModel, fbd.SelectedPath) ?? "";
+                    if (string.IsNullOrEmpty(saved))
+                    {
+                        ConfirmDialog.Show(
+                            "ရွေးထားတဲ့ folder ထဲမှာ FDL1 + FDL2 pair မတွေ့ပါ။\n" +
+                            "FDL1 နဲ့ FDL2 နှစ်ခုလုံး ရှိတဲ့ folder တစ်ခုတည်းကို ရွေးပါ။\n\n" +
+                            "That folder holds no complete FDL1 + FDL2 pair. Pick one folder that contains both files.",
+                            "FDL loader", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        return false;
+                    }
+                    Log("[i] FDL imported: " + saved, Color.Gray);
+                }
             }
 
-            if (!await PickSpdPacAsync()) return false;
             if (TryLocateSpdFdl(out f1, out f2))
             {
                 Log("[i] Auto FDL: " + Path.GetFileName(f1) + " + " + Path.GetFileName(f2), Color.Gray);
                 return true;
             }
-            Log("[x] PAC ထဲမှာ FDL1/FDL2 မတွေ့ပါ — Loader row မှာ ကိုယ်တိုင် ရွေးပါ။", Color.Red);
+            Log("[x] FDL1/FDL2 မတွေ့ပါ — Loader row မှာ ကိုယ်တိုင် ရွေးပါ။", Color.Red);
             return false;
+        }
+
+        // PAC ထဲက FDL pair ကို spd\loaders\<chip>\ ထဲ သိမ်း — နောက်တစ်ခါ PAC မလိုတော့ပါ။
+        private void CacheExtractedFdl()
+        {
+            if (string.IsNullOrEmpty(spdExtractDir) || !Directory.Exists(spdExtractDir)) return;
+            FdlPair pair = SpdLoaderPair.FromFolder(spdExtractDir);
+            if (pair == null) return;
+            string saved = SpdLoaderStore.TrySavePair(Application.StartupPath, _spdSelectedModel, pair.Fdl1, pair.Fdl2);
+            if (!string.IsNullOrEmpty(saved)) Log("[i] FDL cached: " + saved, Color.Gray);
         }
 
         // ဖြည်ထားတဲ့ folder ထဲက partition images (.bin/.img, FDL မဟုတ်တာ)

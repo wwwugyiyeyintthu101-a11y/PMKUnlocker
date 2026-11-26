@@ -60,5 +60,7 @@
     <!-- PAC container reader: the app unpacks a PAC itself, so the header/record/payload layout is asserted
          from bytes the test builds (no real firmware file, no unpac.exe). -->
     <Compile Include="../../PMKUnlocker/src/Spreadtrum/PacExtractor.cs" Link="Spreadtrum/PacExtractor.cs" />
+    <!-- The FDL cache: what turns "pick a loader every time" into "works from the second click on". -->
+    <Compile Include="../../PMKUnlocker/src/Spreadtrum/SpdLoaderStore.cs" Link="Spreadtrum/SpdLoaderStore.cs" />
   </ItemGroup>
 </Project>
