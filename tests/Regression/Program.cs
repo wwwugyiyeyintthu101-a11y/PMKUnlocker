@@ -629,6 +629,23 @@ try
             KernelExploit.PreflightDeviceEntry(shippedExploits, dfrootEntry, benchFp, "arm64-v8a");
         Check(apkPre.Runnable && apkPre.Warning != null,
             "Pre-flight accepts DFRoot when its pinned APKs verify and reports the KMI note");
+
+        // Install-free fallback: app_process runs a small dex of ours, so its bytes are pinned by SHA-256
+        // in the manifest exactly like an APK. A tampered or unlisted runner is refused before the push.
+        string runnerPath = KernelExploit.RunnerDexFullPath(shippedExploits, dfrootEntry) ?? "";
+        Check(runnerPath.Length > 0 && File.Exists(runnerPath) && new FileInfo(runnerPath).Length < 16 * 1024 &&
+              KernelExploit.RunnerDexStatus(shippedExploits, dfrootEntry) == null,
+            "DFRoot ships a small pinned app_process runner dex that verifies");
+        byte[] runnerBytes = File.ReadAllBytes(runnerPath);
+        Check(runnerBytes.Length > 112 && runnerBytes[0] == (byte)'d' && runnerBytes[1] == (byte)'e' &&
+              runnerBytes[2] == (byte)'x' && runnerBytes[3] == (byte)'\n' && runnerBytes[4] == (byte)'0' &&
+              char.IsDigit((char)runnerBytes[5]) && char.IsDigit((char)runnerBytes[6]) &&
+              System.Text.Encoding.ASCII.GetString(runnerBytes).Contains("com/pmk/dfrunner/Main"),
+            "The runner is a dex whose string table carries com.pmk.dfrunner.Main");
+        var forgedRunner = new ExploitEntry { RunnerDex = dfrootEntry.RunnerDex, RunnerDexSha256 = new string('0', 64) };
+        Check(KernelExploit.RunnerDexStatus(shippedExploits, forgedRunner) != null &&
+              KernelExploit.RunnerDexStatus(shippedExploits, new ExploitEntry()) == null,
+            "A runner hash that does not match the pinned bytes is refused, and an entry without one is allowed");
         Check(KernelExploit.IsArm64Elf(Path.Combine(shippedExploits, "payloads", "ghostlock", "ghostlock")) &&
               !KernelExploit.IsArm64Elf(Path.Combine(shippedExploits, "patched-kernels.txt")),
             "IsArm64Elf accepts the shipped GhostLock header and rejects a text file");
