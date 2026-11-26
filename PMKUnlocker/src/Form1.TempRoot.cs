@@ -75,12 +75,6 @@ namespace PMKUnlocker
                 return;
             }
             string exploitsRoot = Path.Combine(Application.StartupPath, "exploits");
-            (bool cancelPick, ExploitEntry pickedEntry) = PickTempRootModel(exploitsRoot);
-            if (cancelPick)
-            {
-                Log("[i] Temp Root cancelled — root method မရွေးဘူး။", Color.Orange);
-                return;
-            }
 
             // temp-root disconnect guard — run အသစ် start မှာ flag အဟောင်းတွေ reset
             tempRootAborted = false;
@@ -155,6 +149,16 @@ namespace PMKUnlocker
                 Log("[!] ADB props incomplete — brand='" + fp.Brand + "' android='" + fp.Android +
                     "' kernel='" + fp.Kernel + "' (device authorized?)", Color.Orange);
 
+            // Root 1 / Root 2 ရွေးချယ်မှုကို ဖုန်းရဲ့ kernel/ABI သိပြီးမှ ပြ — dialog က ဒီဖုန်းမှာ
+            // ဘယ် method ရနိုင်တယ်/မရနိုင်ဘူးကို တိတိကျကျ ပြမယ် (မစမ်းခင်)။
+            string deviceAbi = (await ExecuteCommandQuickAsync("adb.exe", "shell getprop ro.product.cpu.abi")).Trim();
+            (bool cancelPick, ExploitEntry pickedEntry) = PickTempRootModel(exploitsRoot, fp, deviceAbi);
+            if (cancelPick)
+            {
+                Log("[i] Temp Root cancelled — root method မရွေးဘူး။", Color.Orange);
+                return;
+            }
+
             string manifestPath = Path.Combine(exploitsRoot, "manifest.json");
             ExploitManifest manifest = KernelExploit.LoadManifest(manifestPath);
             // ရွေးချယ်မှု: manifest အစီအစဉ်အတိုင်း (အပေါ်ဆုံး entry အရင်)။ Entry တစ်ခုချင်းက ကိုယ့်အခြေအနေကို
@@ -183,10 +187,11 @@ namespace PMKUnlocker
                     skippedExploits.Add((cand, "kernel မှာ CVE-2026-43499 fix ပါပြီ — " + patchedNote));
                     continue;
                 }
-                if (!KernelExploit.HasExactProfile(exploitsRoot, cand, fp.Kernel))
+                // payload/ABI/profile (device mode) သို့မဟုတ် pinned APK (apk mode) — မစမ်းခင် တစ်ခါတည်း စစ်
+                KernelExploit.DevicePreflight pre = KernelExploit.PreflightDeviceEntry(exploitsRoot, cand, fp, deviceAbi);
+                if (!pre.Runnable)
                 {
-                    skippedExploits.Add((cand, "GLK1 profile မရှိ — " +
-                        (string.IsNullOrWhiteSpace(fp.Kernel) ? "kernel ?" : fp.Kernel)));
+                    skippedExploits.Add((cand, pre.BlockReason ?? "pre-flight failed"));
                     continue;
                 }
                 if (DfrootVerifiedFor(selectedAdbSerial))
@@ -624,7 +629,7 @@ Log("[!] Provision settings not applied — Android 11+ may need temp root (Magi
 
         // Temp Root model list — manifest ထဲက enabled entry တွေ payload status နဲ့ ရွေးခိုင်း
         // Cancel=true=ပယ် · Entry=null=Auto(match) · Entry!=null=ရွေးထားတဲ့ Root (Root 1 / Root 2)
-        private (bool Cancel, ExploitEntry Entry) PickTempRootModel(string exploitsRoot)
+        private (bool Cancel, ExploitEntry Entry) PickTempRootModel(string exploitsRoot, DeviceFingerprint fp, string abi)
         {
             ExploitManifest manifest = KernelExploit.LoadManifest(Path.Combine(exploitsRoot, "manifest.json"));
             List<ExploitEntry> entries = manifest.Exploits.Where(e => e.Enabled).ToList();
@@ -637,6 +642,13 @@ Log("[!] Provision settings not applied — Android 11+ may need temp root (Magi
             {
                 try
                 {
+                    // apk mode has no payload binary — its files are the pinned packages
+                    if (string.Equals(e.RunMode, "apk", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (e.Packages is not { Length: > 0 }) return false;
+                        foreach (ExploitPackage pkg in e.Packages) KernelExploit.PackageFullPath(root, e, pkg);
+                        return true;
+                    }
                     return File.Exists(KernelExploit.PayloadFullPath(root, e)) &&
                            e.Companions.All(c => string.IsNullOrWhiteSpace(c) ||
                                File.Exists(KernelExploit.CompanionFullPath(root, e, c)));
@@ -675,13 +687,19 @@ Log("[!] Provision settings not applied — Android 11+ may need temp root (Magi
             {
                 rootNo++;
                 bool ghost = IsGhostLockExploit(e);
-                bool rdy = Ready(exploitsRoot, e);
+                KernelExploit.DevicePreflight pre = KernelExploit.PreflightDeviceEntry(exploitsRoot, e, fp, abi);
+                bool rdy = pre.Runnable && Ready(exploitsRoot, e);
+                string kmi = KernelExploit.KmiTarget(fp.Kernel) is string k
+                    ? "KMI " + k + " · " + KernelExploit.KmiModuleStatus(k)
+                    : "KMI မသိ";
                 string name = "Root " + rootNo + "  ·  " +
                               (ghost ? "GhostLock (kernel exploit)" : "DFRoot (APK + KernelSU)");
                 string meta = ghost
                     ? "profile " + profileCount + " ခု (exact လို) · KernelSU မလို"
-                    : "profile မလို · APK install";
-                labels.Add(name + "   ·   " + meta + (rdy ? "   ✓" : "   ✗ payload မရှိ"));
+                    : "profile မလို · " + kmi;
+                string status = rdy ? "   ✓ ready" : "   ✗ " + (pre.BlockReason ?? "payload missing");
+                if (status.Length > 96) status = status.Substring(0, 93) + "…";
+                labels.Add(name + "   ·   " + meta + status);
                 map.Add(e);
                 readyFlags.Add(rdy);
             }
@@ -701,7 +719,7 @@ Log("[!] Provision settings not applied — Android 11+ may need temp root (Magi
             using var dlg = new Form
             {
                 Text = "PMK Unlocker — Temp Root Root 1 / Root 2",
-                ClientSize = new Size(764, 232),
+                ClientSize = new Size(764, 248),
                 FormBorderStyle = FormBorderStyle.FixedDialog,
                 StartPosition = FormStartPosition.CenterParent,
                 MaximizeBox = false,
@@ -725,16 +743,17 @@ Log("[!] Provision settings not applied — Android 11+ may need temp root (Magi
                 Left = 16,
                 Top = 38,
                 Width = 730,
-                Height = 34,
+                Height = 50,
                 Text = "Root 1 = GhostLock — kernel ကို တိုက်ရိုက်ရိုက် (profile တိတိကျကျ လို၊ KernelSU မလို၊ panic အန္တရာယ် ရှိ)" + Environment.NewLine +
-                       "Root 2 = DFRoot — APK install + KernelSU module (profile မလို၊ KernelSU app ကျန်)  ·  ✓ စိမ်း = payload ရှိ",
+                       "Root 2 = DFRoot — APK install + KernelSU module (profile မလို၊ KernelSU app ကျန်)" + Environment.NewLine +
+                       "✓ စိမ်း = ဒီဖုန်းမှာ စမ်းနိုင်တယ်  ·  ✗ နီ = ဘာကြောင့် မရနိုင်လဲ (profile/ABI/APK)  ·  Auto = ဖုန်းနဲ့ ကိုက်တဲ့အစီအစဉ်",
                 ForeColor = hintC,
                 Font = new Font("Segoe UI", 8.5f)
             };
             var list = new ListBox
             {
                 Left = 16,
-                Top = 80,
+                Top = 96,
                 Width = 730,
                 Height = 96,
                 BorderStyle = BorderStyle.FixedSingle,
@@ -768,7 +787,7 @@ Log("[!] Provision settings not applied — Android 11+ may need temp root (Magi
             {
                 Text = "✕  မလုပ်တော့",
                 Left = 16,
-                Top = 190,
+                Top = 206,
                 Width = 140,
                 Height = 32,
                 FlatStyle = FlatStyle.Flat,
@@ -782,7 +801,7 @@ Log("[!] Provision settings not applied — Android 11+ may need temp root (Magi
             {
                 Text = "✓  ရွေးပြီး ဆက်",
                 Left = 600,
-                Top = 190,
+                Top = 206,
                 Width = 146,
                 Height = 32,
                 FlatStyle = FlatStyle.Flat,

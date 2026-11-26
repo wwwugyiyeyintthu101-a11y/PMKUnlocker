@@ -605,6 +605,36 @@ try
               KernelExploit.HasExactProfile(shippedExploits, ghost, verifiedReleases[0]) &&
               !KernelExploit.HasExactProfile(shippedExploits, ghost, verifiedReleases[0] + "-extra"),
             "Exact-profile lookup accepts the listed release and refuses a longer prefix");
+
+        // Pre-flight contract for the two picker rows: Root 1 must be accepted only when this phone can
+        // really run it (arm64 + exact profile), Root 2 when its pinned APKs verify. A wrong ABI or a
+        // missing profile is refused before anything is pushed, not after a doomed exec.
+        string benchKernel = verifiedReleases.Length > 0 ? verifiedReleases[0] : "";
+        var benchFp = new DeviceFingerprint { Kernel = benchKernel };
+        KernelExploit.DevicePreflight ghostPre =
+            KernelExploit.PreflightDeviceEntry(shippedExploits, ghost, benchFp, "arm64-v8a");
+        Check(ghostPre.Runnable && ghostPre.BlockReason == null,
+            "Pre-flight accepts GhostLock on an arm64 phone with its exact profile");
+        Check(!KernelExploit.PreflightDeviceEntry(shippedExploits, ghost, benchFp, "armeabi-v7a").Runnable,
+            "Pre-flight refuses GhostLock on a 32-bit phone before pushing the arm64 payload");
+        var noProfileFp = new DeviceFingerprint { Kernel = "9.9.9-not-a-profile" };
+        Check(!KernelExploit.PreflightDeviceEntry(shippedExploits, ghost, noProfileFp, "arm64-v8a").Runnable,
+            "Pre-flight refuses GhostLock when no GLK1 profile matches the kernel");
+        var patchedFp = new DeviceFingerprint { Kernel = "5.15.194-android13-8-00038-g853eb7b6b965-ab15936612" };
+        Check(!KernelExploit.PreflightDeviceEntry(shippedExploits, ghost, patchedFp, "arm64-v8a").Runnable,
+            "Pre-flight refuses GhostLock on the measured patched firmware before pushing");
+        ExploitEntry dfrootEntry = shipped.Exploits.First(e => e.Enabled &&
+            string.Equals(e.RunMode, "apk", StringComparison.OrdinalIgnoreCase));
+        KernelExploit.DevicePreflight apkPre =
+            KernelExploit.PreflightDeviceEntry(shippedExploits, dfrootEntry, benchFp, "arm64-v8a");
+        Check(apkPre.Runnable && apkPre.Warning != null,
+            "Pre-flight accepts DFRoot when its pinned APKs verify and reports the KMI note");
+        Check(KernelExploit.IsArm64Elf(Path.Combine(shippedExploits, "payloads", "ghostlock", "ghostlock")) &&
+              !KernelExploit.IsArm64Elf(Path.Combine(shippedExploits, "patched-kernels.txt")),
+            "IsArm64Elf accepts the shipped GhostLock header and rejects a text file");
+        Check(KernelExploit.AbiIsArm64("arm64-v8a") && KernelExploit.AbiIsArm64("arm64-v8a,armeabi-v7a") &&
+              !KernelExploit.AbiIsArm64("armeabi-v7a") && !KernelExploit.AbiIsArm64(""),
+            "AbiIsArm64 accepts arm64 ABI lists and refuses 32-bit/empty");
     }
 
     // Published fix floor — the gate must deny GhostLock at/above the branch floor, not only on the measured list
