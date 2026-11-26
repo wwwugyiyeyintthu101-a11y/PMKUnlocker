@@ -79,7 +79,6 @@ public class LoginForm : Form
     private Label lblHead;
     private Label lblSub;
     private Panel panelBlue;
-    private Panel panelCode;
     private bool registerMode;
     private bool loading;
     private System.Windows.Forms.Timer loadTimer;
@@ -93,17 +92,13 @@ public class LoginForm : Form
     private static FontFamily displayFamily;
     private static IntPtr displayFontPtr;
     private static readonly Font FTitleBig;
-    private static readonly Font FBrandBig;
     private static readonly Font FHead3;
     private static readonly Font FSub3;
-    private static readonly Font FCode = new Font("Consolas", 8.6f);
-    private static readonly Font FCode2 = new Font("Consolas", 9f);
 
     static LoginForm()
     {
         EnsureDisplayFont();
         FTitleBig = new Font(displayFamily, 52f, FontStyle.Regular);
-        FBrandBig = new Font(displayFamily, 38f, FontStyle.Regular);
         FHead3 = new Font("Segoe UI", 17f, FontStyle.Bold);
         FSub3 = new Font("Segoe UI", 9f);
     }
@@ -225,7 +220,7 @@ public class LoginForm : Form
     {
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.CenterScreen;
-        ClientSize = new Size(780, 940);
+        ClientSize = new Size(780, 648);
         BackColor = Color.FromArgb(5, 5, 8);
         DoubleBuffered = true;
         KeyPreview = true;
@@ -376,38 +371,26 @@ public class LoginForm : Form
             chkRemember, lnkForgot, btnLogin, lnkRegister
         });
 
-        // ---------- code card ----------
-        panelCode = new Panel
-        {
-            Location = new Point(30, 600),
-            Size = new Size(720, 236),
-            BackColor = Color.FromArgb(16, 16, 32)
-        };
-        SetDoubleBuffered(panelCode);
-        panelCode.Region = Region.FromHrgn(CreateRoundRectRgn(0, 0, 721, 237, 28, 28));
-        panelCode.Paint += (_, e) => PaintCodeCard(e.Graphics);
-        panelCode.MouseDown += ChromeMouseDown;
-        Controls.Add(panelCode);
-
+        // status sits on the page under the card
         lblStatus = new Label
         {
             Text = "License sign-in — admin creates accounts",
-            Bounds = new Rectangle(42, 198, 640, 22),
-            Font = FCode2,
+            Bounds = new Rectangle(60, 588, 540, 22),
+            Font = FSub3,
             ForeColor = Color.FromArgb(134, 239, 172),
             BackColor = Color.Transparent,
             AutoSize = false,
-            TextAlign = ContentAlignment.MiddleLeft
+            TextAlign = ContentAlignment.MiddleCenter
         };
-        panelCode.Controls.Add(lblStatus);
+        Controls.Add(lblStatus);
 
         updBar = new ProgressBar
         {
-            Bounds = new Rectangle(540, 202, 150, 10),
+            Bounds = new Rectangle(612, 593, 108, 10),
             Visible = false,
             Style = ProgressBarStyle.Continuous
         };
-        panelCode.Controls.Add(updBar);
+        Controls.Add(updBar);
 
         // loading spinner timer
         loadTimer = new System.Windows.Forms.Timer { Interval = 120 };
@@ -484,12 +467,6 @@ public class LoginForm : Form
             Color.FromArgb(120, 40, 8), new PointF(4, 5));
 
         DrawWindowButtons(g);
-
-        DrawOutlinedText(g, "PMK Mobile Tool", FBrandBig, Width / 2f, Height - 78f,
-            Color.White, Color.FromArgb(232, 240, 255),
-            Color.White, 6f,
-            Color.FromArgb(37, 99, 235), 12f,
-            Color.FromArgb(10, 32, 96), new PointF(4, 5));
     }
 
     private void DrawWindowButtons(Graphics g)
@@ -644,57 +621,6 @@ public class LoginForm : Form
         }
         using (var hl = new Pen(Color.FromArgb(90, 255, 255, 255), 2f))
             g.DrawArc(hl, hair.X + 8, hair.Y + 6, hair.Width - 18, hair.Height - 8, 200, 70);
-    }
-
-    private void PaintCodeCard(Graphics g)
-    {
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        using (var bg = new SolidBrush(Color.FromArgb(16, 16, 32)))
-            g.FillRectangle(bg, panelCode.ClientRectangle);
-        using (var pen = new Pen(Color.FromArgb(48, 48, 74), 1.4f))
-            DrawRounded(g, pen, new Rectangle(0, 0, panelCode.Width - 1, panelCode.Height - 1), 20);
-
-        DrawDot(g, 26, 22, Color.FromArgb(255, 95, 87));
-        DrawDot(g, 48, 22, Color.FromArgb(254, 188, 46));
-        DrawDot(g, 70, 22, Color.FromArgb(40, 200, 64));
-
-        var punct = Color.FromArgb(147, 197, 253);
-        var tag = Color.FromArgb(199, 210, 254);
-        var attr = Color.FromArgb(245, 158, 11);
-        var str = Color.FromArgb(253, 230, 138);
-        var plain = Color.FromArgb(203, 213, 225);
-
-        var lines = new (string Text, Color Col)[][]
-        {
-            new[] { ("<", punct), ("section", tag), (" ", plain), ("class", attr), ("=", punct), ("\"pmk-login\"", str) },
-            new[] { ("    data-version", attr), ("=", punct), ("\"7.3.11.0\"", str) },
-            new[] { ("    data-theme", attr), ("=", punct), ("\"dark\"", str) },
-            new[] { ("    data-server", attr), ("=", punct), ("\"license server\"", str) },
-            new[] { ("    data-root", attr), ("=", punct), ("\"ghostlock · dfroot\"", str) },
-            new[] { ("    data-bg-color", attr), ("=", punct), ("\"#4a5af5\"", str) },
-            new[] { ("    data-submit-text", attr), ("=", punct), ("\"Sign In\"", str) },
-            new[] { ("</", punct), ("section", tag), (">", punct) }
-        };
-
-        int y = 50;
-        foreach (var line in lines)
-        {
-            int x = 30;
-            foreach (var (text, col) in line)
-            {
-                TextRenderer.DrawText(g, text, FCode, new Point(x, y), col, TextFormatFlags.NoPadding);
-                x += TextRenderer.MeasureText(g, text, FCode, Size.Empty, TextFormatFlags.NoPadding).Width;
-            }
-            y += 17;
-        }
-
-        TextRenderer.DrawText(g, "›", FCode2, new Point(22, 197), Color.FromArgb(134, 239, 172), TextFormatFlags.NoPadding);
-    }
-
-    private static void DrawDot(Graphics g, int x, int y, Color c)
-    {
-        using var b = new SolidBrush(c);
-        g.FillEllipse(b, x, y, 13, 13);
     }
 
     private void PaintLoginButton(Graphics g)
