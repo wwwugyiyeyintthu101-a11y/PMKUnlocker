@@ -88,8 +88,11 @@ namespace PMKUnlocker
         }
 
         // FDL Prefix တည်ဆောက်ခြင်း (PAC ထဲမှဖြစ်စေ၊ spd folder ထဲမှဖြစ်စေ Auto ရှာယူခြင်း)
-        private string BuildSpdFdlPrefix()
+        // FDL1/FDL2 မရှိရင် exception မပေါက်စေဘဲ ဘာလုပ်ရမလဲ ပြတယ် — "Tool path is empty" ဆိုတဲ့
+        // နားမလည်နိုင်တဲ့ message အစား PAC/Loader ရွေးဖို့ တိုက်ရိုက် ပြောတယ်။
+        private bool TryBuildSpdFdlPrefix(out string prefix)
         {
+            prefix = "";
             string fdl1 = "", fdl2 = "";
 
             // ၀။ SPD Loader row (user pick) — filename ထဲ fdl2 ပါရင် fdl2 အဖြစ်၊ မဟုတ်ရင် fdl1 override
@@ -192,17 +195,32 @@ namespace PMKUnlocker
                 Log("[!] FDL1 and FDL2 come from different folders (" + Path.GetFileName(fdl1) + " + " +
                     Path.GetFileName(fdl2) + ") — a mismatched pair bricks an SPD phone", Color.Orange);
 
+            // FDL1 နဲ့ FDL2 နှစ်ခုလုံး မရှိဘဲ 'exec' လုပ်ရင် spd_dump က error ပဲ ပြတယ်၊ ဘာမှ မလုပ်နိုင်ဘူး။
+            // ဒါကြောင့် ဒီနေရာမှာ ရပ်ပြီး လိုတာကို ရှင်းရှင်းပြတယ်။
+            if (string.IsNullOrEmpty(fdl1) || string.IsNullOrEmpty(fdl2))
+            {
+                string missing = string.IsNullOrEmpty(fdl1) && string.IsNullOrEmpty(fdl2) ? "FDL1 + FDL2"
+                    : string.IsNullOrEmpty(fdl1) ? "FDL1" : "FDL2";
+                Log("[x] " + missing + " loader မတွေ့ပါ — PAC ဖိုင် သို့မဟုတ် Loader ကို အရင် ရွေးပါ။", Color.Red);
+                ConfirmDialog.Show(
+                    missing + " loader မတွေ့ပါ။\n\n" +
+                    "၁။ 📂 PAC နဲ့ PAC firmware ဖိုင်ကို ရွေးပါ (FDL1/FDL2 က PAC ထဲမှာ ပါတယ်)၊ ဒါမှမဟုတ်\n" +
+                    "၂။ Loader row မှာ FDL1/FDL2 ဖိုင်နှစ်ခုကို ရွေးပါ။\n\n" +
+                    "No " + missing + " loader found. Pick the PAC firmware (it carries FDL1/FDL2) or select the Loader files first.",
+                    "FDL loader missing", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return false;
+            }
+
             ToolIntegrity.Verify(fdl1);
             ToolIntegrity.Verify(fdl2);
             string a1 = Environment.GetEnvironmentVariable("PMK_SPD_FDL1_ADDR") ?? "0x5000";
             string a2 = Environment.GetEnvironmentVariable("PMK_SPD_FDL2_ADDR") ?? "0x9efffe00";
 
-            string prefix = "--wait 300";
-            if (!string.IsNullOrEmpty(fdl1)) prefix += " fdl \"" + fdl1 + "\" " + a1;
-            if (!string.IsNullOrEmpty(fdl2)) prefix += " fdl \"" + fdl2 + "\" " + a2;
+            prefix = "--wait 300";
+            prefix += " fdl \"" + fdl1 + "\" " + a1;
+            prefix += " fdl \"" + fdl2 + "\" " + a2;
             prefix += " exec";
-
-            return prefix;
+            return true;
         }
 
         // ဖြည်ထားတဲ့ folder ထဲက partition images (.bin/.img, FDL မဟုတ်တာ)
@@ -303,7 +321,7 @@ namespace PMKUnlocker
                 return;
             }
 
-            string args = BuildSpdFdlPrefix();
+            if (!TryBuildSpdFdlPrefix(out string args)) { EndAggregateProgress(false, "FDL loader missing"); return; }
             for (int i = 0; i < files.Count; i++)
                 args += " w " + parts[i] + " \"" + files[i] + "\"";
             args += " reset";
@@ -330,7 +348,8 @@ namespace PMKUnlocker
             Log("[*] Waiting for device... (Power off, hold Vol- or Vol+ and connect USB)", Color.Orange);
 
             // spd_dump p (print partition list) ခေါ်ယူခြင်း
-            bool ok = await ExecuteCommandCleanAsync(spd, BuildSpdFdlPrefix() + " p", "SPD - Partition List", false, true);
+            if (!TryBuildSpdFdlPrefix(out string prefix)) return;
+            bool ok = await ExecuteCommandCleanAsync(spd, prefix + " p", "SPD - Partition List", false, true);
 
             if (ok)
             {
@@ -365,7 +384,8 @@ namespace PMKUnlocker
                 if (fbd.ShowDialog() != DialogResult.OK) return;
 
                 Log($"[*] Reading Partition [{part.Trim()}] -> Saving to {fbd.SelectedPath}...", Color.Cyan);
-                string args = BuildSpdFdlPrefix() + " path \"" + fbd.SelectedPath + "\" r " + part.Trim();
+                if (!TryBuildSpdFdlPrefix(out string prefix)) return;
+                string args = prefix + " path \"" + fbd.SelectedPath + "\" r " + part.Trim();
 
                 bool ok = await ExecuteCommandCleanAsync(spd, args, "SPD - Read [" + part.Trim() + "]", false, true);
                 if (ok) Log("[OK] " + part.Trim() + " Dump Completed Successfully!", Color.LightGreen);
@@ -405,7 +425,8 @@ namespace PMKUnlocker
                     return;
 
                 Log($"[*] Writing {Path.GetFileName(ofd.FileName)} into [{part.Trim()}]...", Color.Cyan);
-                string args = BuildSpdFdlPrefix() + " w " + part.Trim() + " \"" + ofd.FileName + "\" reset";
+                if (!TryBuildSpdFdlPrefix(out string prefix)) return;
+                string args = prefix + " w " + part.Trim() + " \"" + ofd.FileName + "\" reset";
 
                 await ExecuteCommandCleanAsync(spd, args, "SPD - Write [" + part.Trim() + "]", false, true);
             }
@@ -436,7 +457,8 @@ namespace PMKUnlocker
                 return;
 
             Log($"[*] Erasing Partition [{part.Trim()}]...", Color.OrangeRed);
-            string args = BuildSpdFdlPrefix() + " e " + part.Trim();
+            if (!TryBuildSpdFdlPrefix(out string prefix)) return;
+            string args = prefix + " e " + part.Trim();
 
             bool ok = await ExecuteCommandCleanAsync(spd, args, "SPD - Erase [" + part.Trim() + "]", false, true);
             if (ok) Log("[OK] Erased [" + part.Trim() + "] Successfully!", Color.LightGreen);
@@ -470,7 +492,8 @@ namespace PMKUnlocker
             Log("[*] Waiting for device... (Power off, hold Vol- or Vol+ and connect USB)", Color.Orange);
             Log("[*] Erasing persist / frp...", Color.OrangeRed);
 
-            string args = BuildSpdFdlPrefix() + " e persist e frp reset";
+            if (!TryBuildSpdFdlPrefix(out string prefix)) return;
+            string args = prefix + " e persist e frp reset";
             bool ok = await ExecuteCommandCleanAsync(spd, args, "SPD - FRP Reset (Diag)", false, true);
             if (ok)
             {
@@ -500,7 +523,8 @@ namespace PMKUnlocker
             Log("[*] Waiting for device... (Power off, hold Vol- or Vol+ and connect USB)", Color.Orange);
             Log("[*] Erasing userdata / cache / persist / frp...", Color.OrangeRed);
 
-            string args = BuildSpdFdlPrefix() + " e userdata e cache e persist e frp reset";
+            if (!TryBuildSpdFdlPrefix(out string prefix)) return;
+            string args = prefix + " e userdata e cache e persist e frp reset";
             bool ok = await ExecuteCommandCleanAsync(spd, args, "SPD - Userlock + FRP Reset (Diag)", false, true);
             if (ok)
             {

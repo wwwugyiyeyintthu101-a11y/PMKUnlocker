@@ -128,7 +128,7 @@ namespace PMKUnlocker
             if (tabControl.SelectedTab == tabSpd)
             {
                 string spd = FindSpdDump();
-                string prefix = BuildSpdFdlPrefix();
+                if (!TryBuildSpdFdlPrefix(out string prefix)) return false;
                 string spdArgs;
                 if (op == "r")
                     spdArgs = prefix + " path \"" + Path.GetDirectoryName(filePath ?? "") + "\" r " + partition;

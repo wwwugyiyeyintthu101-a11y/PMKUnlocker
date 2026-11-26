@@ -89,7 +89,7 @@ namespace PMKUnlocker.Spreadtrum
         private static IReadOnlyList<PacPartition> ReadIndex(FileStream fs)
         {
             long fileLength = fs.Length;
-            if (fileLength < PacHeaderSize) throw new InvalidDataException("Not a PAC file (too short: " + fileLength + " bytes)");
+            if (fileLength < PacHeaderSize) throw new InvalidDataException("Not a PAC file: " + fileLength + " bytes is smaller than the 1220-byte PAC header");
 
             var header = new byte[PacHeaderSize];
             fs.Position = 0;
@@ -97,8 +97,8 @@ namespace PMKUnlocker.Spreadtrum
 
             int count = BitConverter.ToInt32(header, 1080);
             int listStart = BitConverter.ToInt32(header, 1084);
-            if (count <= 0 || count > 4096) throw new InvalidDataException("PAC partition count looks wrong: " + count);
-            if (listStart <= 0 || listStart >= fileLength) throw new InvalidDataException("PAC partition table offset is outside the file: " + listStart);
+            if (count <= 0 || count > 4096) throw new InvalidDataException("PAC header says " + count + " partitions (file is " + fileLength + " bytes) - this does not look like a Spreadtrum PAC; unpack it with the vendor tool and flash the folder instead");
+            if (listStart <= 0 || listStart >= fileLength) throw new InvalidDataException("PAC partition table offset " + listStart + " is outside the file (" + fileLength + " bytes)");
 
             var parts = new List<PacPartition>(count);
             fs.Position = listStart;
@@ -108,7 +108,7 @@ namespace PMKUnlocker.Spreadtrum
                 ReadExactly(fs, lenBytes, 0, 4);
                 int recordLength = BitConverter.ToInt32(lenBytes, 0);
                 if (recordLength < 1568 || recordLength > MaxRecordSize)
-                    throw new InvalidDataException("PAC partition record " + i + " has an implausible size: " + recordLength);
+                    throw new InvalidDataException("PAC partition record " + i + " (at " + (listStart + i * 2048) + ") has an implausible size: " + recordLength);
 
                 var record = new byte[recordLength];
                 fs.Position -= 4;
@@ -126,7 +126,7 @@ namespace PMKUnlocker.Spreadtrum
                     continue; // empty slot: PAC tables keep room for partitions that are not present
                 }
                 if (part.DataOffset < 0 || part.DataOffset + part.Size > fileLength)
-                    throw new InvalidDataException("PAC partition " + i + " points past the end of the file");
+                    throw new InvalidDataException("PAC partition " + i + " points past the end of the file (offset " + part.DataOffset + " + " + part.Size + " > " + fileLength + ")");
                 if (string.IsNullOrEmpty(part.FileName))
                     part.FileName = string.IsNullOrEmpty(part.Name) ? "partition_" + i + ".bin" : part.Name + ".bin";
                 parts.Add(part);
