@@ -5776,6 +5776,21 @@ try
           ApkInstallPolicy.VerifierKeys.Contains("verifier_verify_adb_installs") &&
           ApkInstallPolicy.VerifierKeys.Contains("package_verifier_enable"),
         "APK INSTALL: both verifier keys are turned off for the install, so the phone is put back as a pair");
+    Check(ApkInstallPolicy.IsBlockedByRom("Failure [INSTALL_FAILED_USER_RESTRICTED: Install canceled by user]") &&
+          ApkInstallPolicy.IsBlockedByRom("adb: failed to install x.apk: Failure [INSTALL_FAILED_VERIFICATION_FAILURE]") &&
+          !ApkInstallPolicy.IsBlockedByRom("Performing Streamed Install\nSuccess") &&
+          !ApkInstallPolicy.IsBlockedByRom(""),
+        "APK INSTALL: a ROM refusal is recognised and a successful install is never routed into a retry");
+    Check(ApkInstallPolicy.ParseSessionId("Success: created install session [12345]") == 12345 &&
+          ApkInstallPolicy.ParseSessionId("[Success: sessionId=987]") == 987 &&
+          ApkInstallPolicy.ParseSessionId("Failure [INSTALL_FAILED_USER_RESTRICTED]") == -1 &&
+          ApkInstallPolicy.ParseSessionId("session 0") == -1 &&
+          ApkInstallPolicy.ParseSessionId("") == -1,
+        "APK INSTALL: the staged-session id is read from both Android spellings and never guessed");
+    Check(ApkInstallPolicy.InstallFlags(@"C:\tmp\My App.apk").Contains("-i com.android.vending") &&
+          ApkInstallPolicy.InstallFlags(@"C:\tmp\My App.apk").EndsWith("\"C:\\tmp\\My App.apk\"") &&
+          ApkInstallPolicy.SessionWriteName(@"C:\tmp\My App.apk") == "My App.apk",
+        "APK INSTALL: every attempt carries the Play-Store attribution and a quoted path");
 
     // PAC container (Spreadtrum/Unisoc): 1220-byte header, partition count at 1080, table offset at 1084,
     // then contiguous records (length, name, file name, size, payload offset) with the payloads elsewhere in

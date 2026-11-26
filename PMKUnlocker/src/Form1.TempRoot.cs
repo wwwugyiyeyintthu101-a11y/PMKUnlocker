@@ -2023,17 +2023,55 @@ Log("[!] Provision settings not applied — Android 11+ may need temp root (Magi
                 foreach (string key in ApkInstallPolicy.VerifierKeys)
                     await ExecuteCommandQuickAsync("adb.exe", "shell settings put global " + key + " 0", 8000);
 
-                string insOut = await AdbRunAsync("install -r \"" + local + "\"", 300000);
-                if (insOut.IndexOf("Success", StringComparison.OrdinalIgnoreCase) >= 0)
-                    return (true, insOut);
+                var transcript = new System.Text.StringBuilder();
 
-                // Fallback — push + pm install (streaming install ကို ROM က ငြင်းတဲ့အခါ ဒီလမ်း ရတယ်)
+                // 1) streaming install. The plain form goes first because a few OEM builds reject the
+                //    attribution flag; the attributed form is what MIUI/HyperOS accepts while it has
+                //    "Install via USB" off, because it no longer looks like an unknown installer.
+                string insOut = await AdbRunAsync("install -r \"" + local + "\"", 300000);
+                transcript.AppendLine(insOut);
+                if (Found(insOut)) return (true, transcript.ToString());
+
+                string attributed = await AdbRunAsync("install " + ApkInstallPolicy.InstallFlags(local), 300000);
+                transcript.AppendLine(attributed);
+                if (Found(attributed)) return (true, transcript.ToString());
+
+                // 2) push + pm install (streaming install ကို ROM က ငြင်းတဲ့အခါ ဒီလမ်း ရတယ်)
                 string remote = ApkInstallPolicy.RemoteStagingPath(local);
                 await AdbRunAsync("push \"" + local + "\" \"" + remote + "\"", 180000);
-                string pmOut = await AdbRunAsync("shell pm install -r \"" + remote + "\"", 300000);
-                bool ok = pmOut.IndexOf("Success", StringComparison.OrdinalIgnoreCase) >= 0;
+                string pmOut = await AdbRunAsync("shell pm install " + ApkInstallPolicy.InstallFlags(remote), 300000);
+                transcript.AppendLine(pmOut);
+                bool ok = Found(pmOut);
+
+                // 3) staged session: create → write → commit. The one-shot `pm install` asks the ROM's
+                //    restriction on every call; a session is the path some MIUI builds still allow.
+                if (!ok)
+                {
+                    long size = new FileInfo(local).Length;
+                    string create = await AdbRunAsync("shell pm install-create -r -d -g --user 0 -i " +
+                        ApkInstallPolicy.PlayInstaller + " -S " + size, 60000);
+                    long session = ApkInstallPolicy.ParseSessionId(create);
+                    transcript.AppendLine(create);
+                    if (session > 0)
+                    {
+                        string write = await AdbRunAsync("shell pm install-write -S " + size + " " + session + " " +
+                            ApkInstallPolicy.SessionWriteName(local) + " \"" + remote + "\"", 180000);
+                        transcript.AppendLine(write);
+                        string commit = await AdbRunAsync("shell pm install-commit " + session, 180000);
+                        transcript.AppendLine(commit);
+                        ok = Found(commit);
+                        if (!ok) await AdbRunAsync("shell pm install-abandon " + session, 30000);
+                    }
+                }
+
                 await AdbRunAsync("shell rm -f \"" + remote + "\"", 8000);
-                return (ok, insOut + "\n" + pmOut);
+
+                if (!ok && ApkInstallPolicy.IsBlockedByRom(transcript.ToString()))
+                    Log("[!] " + (string.IsNullOrWhiteSpace(package) ? "APK" : package) +
+                        " — ROM က adb install ကို ပိတ်ထားတယ် (INSTALL_FAILED_USER_RESTRICTED)။ " +
+                        "Developer options → 'Install via USB' ဖွင့်ပါ၊ ဒါမှမဟုတ် ဖုန်းပေါ်က installer နဲ့ sideload လုပ်ပါ။",
+                        Color.Orange);
+                return (ok, transcript.ToString().Trim());
             }
             finally
             {
@@ -2044,6 +2082,11 @@ Log("[!] Provision settings not applied — Android 11+ may need temp root (Magi
 
         /// <summary>`settings get global &lt;key&gt;` ရဲ့ တန်ဖိုး။ မသတ်မှတ်ထားရင် "" (settings က "null" ပြန်တယ်)။
         /// ဘယ်လို ပြန်ထားမလဲ ဆိုတာ <see cref="ApkInstallPolicy.ParseSettingValue"/> က ဆုံးဖြတ်တယ် (phone မလိုဘဲ test လုပ်နိုင်)။</summary>
+        // adb/pm prints "Success" only on success; the transcript keeps the ROM's own words so a failed
+        // attempt is reported exactly as the phone said it.
+        private static bool Found(string output) =>
+            (output ?? "").IndexOf("Success", StringComparison.OrdinalIgnoreCase) >= 0;
+
         private async Task<string> ReadGlobalSettingAsync(string key)
         {
             string raw = (await ExecuteCommandQuickAsync("adb.exe", "shell settings get global " + key, 8000)) ?? "";

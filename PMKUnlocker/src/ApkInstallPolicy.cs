@@ -70,4 +70,44 @@ internal static class ApkInstallPolicy
     /// </summary>
     internal static string RemoteStagingPath(string localPath) =>
         "/data/local/tmp/pmk_" + Path.GetFileName(localPath ?? "");
+
+    /// <summary>The installer package MIUI/HyperOS is most likely to accept without "Install via USB".</summary>
+    internal const string PlayInstaller = "com.android.vending";
+
+    /// <summary>
+    /// A ROM (MIUI/HyperOS, some carrier builds) that refuses an adb install usually says so in one of these
+    /// words. Only a real refusal counts: "Success" also contains no such word, so a successful install can
+    /// never be mistaken for a block and sent down another path.
+    /// </summary>
+    internal static bool IsBlockedByRom(string output)
+    {
+        if (string.IsNullOrWhiteSpace(output)) return false;
+        string text = output.Replace("\r", "");
+        return text.IndexOf("INSTALL_FAILED_USER_RESTRICTED", StringComparison.OrdinalIgnoreCase) >= 0
+            || text.IndexOf("INSTALL_FAILED_VERIFICATION_FAILURE", StringComparison.OrdinalIgnoreCase) >= 0
+            || text.IndexOf("INSTALL_FAILED_BLOCKED", StringComparison.OrdinalIgnoreCase) >= 0
+            || text.IndexOf("Install via USB", StringComparison.OrdinalIgnoreCase) >= 0;
+    }
+
+    /// <summary>
+    /// The session id out of <c>pm install-create</c>. The answer differs by Android version
+    /// ("Success: created install session [12345]" / "[Success: sessionId=12345]"), so both shapes are read and
+    /// anything else is -1 — the caller then skips the session path instead of running a shell word it guessed.
+    /// </summary>
+    internal static long ParseSessionId(string output)
+    {
+        if (string.IsNullOrEmpty(output)) return -1;
+        var match = System.Text.RegularExpressions.Regex.Match(output,
+            @"(?:session(?:Id)?\s*[=:]\s*|\[\s*)(\d{1,12})", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        if (!match.Success) return -1;
+        return long.TryParse(match.Groups[1].Value, out long id) && id > 0 ? id : -1;
+    }
+
+    /// <summary>pm install-write needs the staged file name as its own argument, never a path with spaces.</summary>
+    internal static string SessionWriteName(string localPath) => Path.GetFileName(localPath ?? "");
+
+    /// <summary>The flags every attempt shares: replace, allow downgrade, grant runtime permissions, current user,
+    /// and a Play-Store attribution the ROM will not read as an unknown installer.</summary>
+    internal static string InstallFlags(string localPath) =>
+        "-r -d -g --user 0 -i " + PlayInstaller + " \"" + localPath + "\"";
 }
