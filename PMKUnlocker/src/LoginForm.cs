@@ -534,228 +534,323 @@ public class LoginForm : Form
     private void DrawCharacter(Graphics g, int cx, int ground)
     {
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        float bob = (float)Math.Sin(heroTick / 13.0) * 2.0f;
+        float bob = (float)Math.Sin(heroTick / 15.0) * 1.2f;
         int gy = ground + (int)bob;
 
-        var skinHi = Color.FromArgb(255, 228, 198);
-        var skinMid = Color.FromArgb(232, 174, 132);
-        var skinLo = Color.FromArgb(196, 126, 86);
-        var clothHi = Color.FromArgb(255, 166, 106);
-        var clothMid = Color.FromArgb(238, 96, 44);
-        var clothLo = Color.FromArgb(172, 50, 18);
-        var pantsHi = Color.FromArgb(66, 70, 96);
-        var pantsLo = Color.FromArgb(17, 18, 26);
+        var skinHi = Color.FromArgb(248, 210, 178);
+        var skinMid = Color.FromArgb(226, 172, 132);
+        var skinLo = Color.FromArgb(182, 122, 88);
+        var shirtHi = Color.FromArgb(255, 255, 255);
+        var shirtLo = Color.FromArgb(182, 198, 222);
+        var navyHi = Color.FromArgb(62, 72, 106);
+        var navyLo = Color.FromArgb(20, 25, 42);
 
-        // ground shadow
-        using (var s1 = new SolidBrush(Color.FromArgb(26, 8, 12, 44)))
-            g.FillEllipse(s1, cx - 80, gy - 13, 172, 27);
-        using (var s2 = new SolidBrush(Color.FromArgb(46, 8, 12, 44)))
-            g.FillEllipse(s2, cx - 58, gy - 10, 120, 19);
+        // contact shadow
+        using (var s1 = new SolidBrush(Color.FromArgb(20, 8, 12, 44)))
+            g.FillEllipse(s1, cx - 78, gy - 12, 156, 24);
+        using (var s2 = new SolidBrush(Color.FromArgb(38, 8, 12, 44)))
+            g.FillEllipse(s2, cx - 54, gy - 8, 108, 16);
+
+        // shoes
+        DrawShoe(g, cx - 58, gy - 25, -4f);
+        DrawShoe(g, cx + 4, gy - 23, 4f);
 
         // trousers
-        DrawCapsule(g, new PointF(cx - 20, gy - 142), new PointF(cx - 36, gy - 78), 27f, pantsHi, pantsLo);
-        DrawCapsule(g, new PointF(cx - 36, gy - 78), new PointF(cx - 44, gy - 24), 25f, pantsHi, pantsLo);
-        DrawCapsule(g, new PointF(cx + 18, gy - 142), new PointF(cx + 32, gy - 82), 27f, pantsHi, pantsLo);
-        DrawCapsule(g, new PointF(cx + 32, gy - 82), new PointF(cx + 4, gy - 20), 25f, pantsHi, pantsLo);
-        using (var seam = new Pen(Color.FromArgb(60, 150, 158, 190), 1.8f))
+        DrawCapsule(g, new PointF(cx - 17, gy - 194), new PointF(cx - 21, gy - 118), 26f, navyHi, navyLo);
+        DrawCapsule(g, new PointF(cx - 21, gy - 118), new PointF(cx - 26, gy - 30), 18f, navyHi, navyLo);
+        DrawCapsule(g, new PointF(cx + 17, gy - 194), new PointF(cx + 21, gy - 118), 26f, navyHi, navyLo);
+        DrawCapsule(g, new PointF(cx + 21, gy - 118), new PointF(cx + 15, gy - 28), 18f, navyHi, navyLo);
+        using (var crease = new Pen(Color.FromArgb(60, 132, 146, 184), 1.3f))
         {
-            g.DrawLine(seam, cx - 24, gy - 132, cx - 38, gy - 80);
-            g.DrawLine(seam, cx + 14, gy - 132, cx + 28, gy - 84);
+            g.DrawLine(crease, cx - 22, gy - 182, cx - 25, gy - 122);
+            g.DrawLine(crease, cx - 25, gy - 112, cx - 29, gy - 36);
+            g.DrawLine(crease, cx + 20, gy - 182, cx + 23, gy - 122);
+            g.DrawLine(crease, cx + 21, gy - 112, cx + 15, gy - 34);
         }
-        using (var cuff = new SolidBrush(Color.FromArgb(90, 8, 9, 14)))
+        using (var trouserLight = new SolidBrush(Color.FromArgb(26, 255, 255, 255)))
         {
-            g.FillEllipse(cuff, cx - 56, gy - 32, 22, 12);
-            g.FillEllipse(cuff, cx - 8, gy - 28, 22, 12);
+            g.FillEllipse(trouserLight, cx - 26, gy - 168, 7, 40);
+            g.FillEllipse(trouserLight, cx + 20, gy - 168, 7, 40);
         }
-        // socks + shoes
-        using (var sock = new SolidBrush(Color.FromArgb(250, 250, 246)))
+        using (var knee = new SolidBrush(Color.FromArgb(30, 255, 255, 255)))
         {
-            FillRounded(g, sock, new Rectangle(cx - 55, gy - 37, 20, 17), 6);
-            FillRounded(g, sock, new Rectangle(cx - 7, gy - 33, 20, 17), 6);
+            g.FillEllipse(knee, cx - 28, gy - 134, 12, 20);
+            g.FillEllipse(knee, cx + 16, gy - 134, 12, 20);
         }
-        DrawSneaker(g, cx - 66, gy - 30, -7f);
-        DrawSneaker(g, cx - 6, gy - 26, 6f);
+        // hips + belt
+        var hips = new Rectangle(cx - 33, gy - 198, 66, 30);
+        using (var hb = new LinearGradientBrush(hips, navyHi, navyLo, 0f))
+            FillRounded(g, hb, hips, 9);
+        using (var belt = new SolidBrush(Color.FromArgb(26, 28, 38)))
+            FillRounded(g, belt, new Rectangle(cx - 31, gy - 200, 62, 8), 3);
+        using (var buckle = new SolidBrush(Color.FromArgb(200, 174, 122)))
+            FillRounded(g, buckle, new Rectangle(cx - 5, gy - 199, 10, 6), 2);
 
-        // hoodie body
-        var torso = new Rectangle(cx - 52, gy - 218, 104, 102);
-        using (var body = new LinearGradientBrush(torso, clothHi, clothLo, 0f))
+        // shirt
+        using (var shirt = new GraphicsPath())
         {
-            body.InterpolationColors = new ColorBlend
+            shirt.AddBezier(cx - 11, gy - 291, cx - 26, gy - 294, cx - 40, gy - 292, cx - 46, gy - 278);
+            shirt.AddBezier(cx - 46, gy - 278, cx - 48, gy - 268, cx - 46, gy - 254, cx - 45, gy - 244);
+            shirt.AddLine(cx - 45, gy - 244, cx - 34, gy - 190);
+            shirt.AddLine(cx - 34, gy - 190, cx + 34, gy - 190);
+            shirt.AddLine(cx + 34, gy - 190, cx + 45, gy - 244);
+            shirt.AddBezier(cx + 45, gy - 254, cx + 46, gy - 268, cx + 46, gy - 278, cx + 46, gy - 278);
+            shirt.AddBezier(cx + 46, gy - 278, cx + 40, gy - 292, cx + 26, gy - 294, cx + 11, gy - 291);
+            shirt.AddBezier(cx + 11, gy - 291, cx + 5, gy - 288, cx - 5, gy - 288, cx - 11, gy - 291);
+            shirt.CloseFigure();
+
+            using (var sb = new LinearGradientBrush(new Rectangle(cx - 50, gy - 296, 100, 112), shirtHi, shirtLo, 0f))
+                g.FillPath(sb, shirt);
+
+            var saved = g.Clip;
+            g.SetClip(shirt, CombineMode.Intersect);
+            using (var shade = new SolidBrush(Color.FromArgb(28, 120, 136, 166)))
+                g.FillEllipse(shade, cx + 10, gy - 288, 46, 104);
+            using (var shade2 = new SolidBrush(Color.FromArgb(24, 120, 136, 166)))
+                g.FillEllipse(shade2, cx - 52, gy - 282, 18, 96);
+            using (var glow = new SolidBrush(Color.FromArgb(90, 255, 255, 255)))
+                g.FillEllipse(glow, cx - 30, gy - 282, 38, 56);
+            // cast shadows under the arms and jaw give the torso depth
+            using (var cast = new SolidBrush(Color.FromArgb(34, 96, 110, 140)))
             {
-                Colors = new[] { clothHi, clothMid, clothLo },
-                Positions = new[] { 0f, 0.55f, 1f }
-            };
-            FillRounded(g, body, torso, 34);
+                g.FillEllipse(cast, cx - 50, gy - 274, 20, 46);
+                g.FillEllipse(cast, cx + 32, gy - 274, 20, 46);
+            }
+            using (var chest = new SolidBrush(Color.FromArgb(26, 96, 112, 140)))
+                g.FillEllipse(chest, cx - 12, gy - 292, 24, 20);
+            using (var fold = new Pen(Color.FromArgb(32, 120, 134, 160), 1.5f))
+            {
+                g.DrawArc(fold, cx - 36, gy - 242, 30, 38, 200, 110);
+                g.DrawArc(fold, cx + 4, gy - 234, 30, 34, 210, 100);
+                g.DrawLine(fold, cx - 34, gy - 198, cx - 16, gy - 192);
+                g.DrawLine(fold, cx + 34, gy - 200, cx + 14, gy - 192);
+            }
+            g.Clip = saved;
         }
-        using (var top = new SolidBrush(Color.FromArgb(46, 255, 232, 210)))
-            g.FillEllipse(top, torso.X + 8, torso.Y + 8, torso.Width - 16, 30);
-        using (var fold = new Pen(Color.FromArgb(48, 110, 30, 6), 2.2f))
+        using (var placket = new Pen(Color.FromArgb(50, 150, 164, 188), 1.2f))
+            g.DrawLine(placket, cx, gy - 286, cx, gy - 194);
+        using (var btn = new SolidBrush(Color.FromArgb(204, 214, 230)))
         {
-            g.DrawArc(fold, torso.X + 16, torso.Y + 34, 34, 44, 210, 110);
-            g.DrawArc(fold, torso.X + 44, torso.Y + 44, 40, 38, 220, 100);
-        }
-        using (var hem = new SolidBrush(Color.FromArgb(70, 120, 30, 8)))
-            FillRounded(g, hem, new Rectangle(torso.X + 5, torso.Bottom - 15, torso.Width - 10, 11), 6);
-        using (var pocket = new Pen(Color.FromArgb(80, 120, 34, 10), 3f))
-            g.DrawArc(pocket, torso.X + 14, torso.Bottom - 50, torso.Width - 28, 34, 200, 140);
-        using (var rim = new Pen(Color.FromArgb(110, 255, 214, 176), 2.4f))
-            g.DrawArc(rim, torso.X + 5, torso.Y + 6, torso.Width - 10, torso.Height - 14, 200, 140);
-
-        // tee collar + drawstrings
-        using (var collar = new SolidBrush(Color.FromArgb(250, 247, 241)))
-            g.FillEllipse(collar, cx - 17, gy - 224, 34, 17);
-        using (var cord = new Pen(Color.FromArgb(246, 242, 236), 2.6f))
-        {
-            g.DrawLine(cord, cx - 7, gy - 216, cx - 10, gy - 197);
-            g.DrawLine(cord, cx + 7, gy - 216, cx + 10, gy - 199);
-        }
-        using (var aglet = new SolidBrush(Color.FromArgb(206, 214, 226)))
-        {
-            g.FillRectangle(aglet, cx - 11.6f, gy - 198, 4, 6);
-            g.FillRectangle(aglet, cx + 8.4f, gy - 200, 4, 6);
+            g.FillEllipse(btn, cx - 2, gy - 274, 4, 4);
+            g.FillEllipse(btn, cx - 2, gy - 250, 4, 4);
+            g.FillEllipse(btn, cx - 2, gy - 226, 4, 4);
         }
 
-        // chest badge
-        using (var badgeShadow = new SolidBrush(Color.FromArgb(50, 90, 20, 6)))
-            g.FillEllipse(badgeShadow, cx + 16, gy - 201, 15, 15);
-        using (var badge = new SolidBrush(Color.FromArgb(246, 252, 255)))
-            g.FillEllipse(badge, cx + 15, gy - 202, 15, 15);
-        using (var tick = new Pen(Color.FromArgb(74, 90, 245), 2.1f))
+        // collar
+        using (var collar = new SolidBrush(Color.FromArgb(253, 254, 255)))
         {
-            g.DrawLine(tick, cx + 19, gy - 195, cx + 22, gy - 192);
-            g.DrawLine(tick, cx + 22, gy - 192, cx + 27, gy - 199);
+            g.FillPolygon(collar, new PointF[] { new PointF(cx - 13, gy - 294), new PointF(cx - 2, gy - 286), new PointF(cx - 16, gy - 276) });
+            g.FillPolygon(collar, new PointF[] { new PointF(cx + 13, gy - 294), new PointF(cx + 2, gy - 286), new PointF(cx + 16, gy - 276) });
+        }
+        using (var collarShade = new Pen(Color.FromArgb(52, 140, 154, 180), 1.1f))
+        {
+            g.DrawLine(collarShade, cx - 13, gy - 294, cx - 16, gy - 276);
+            g.DrawLine(collarShade, cx + 13, gy - 294, cx + 16, gy - 276);
+        }
+
+        // tie
+        using (var tie = new SolidBrush(Color.FromArgb(26, 38, 78)))
+        {
+            g.FillPolygon(tie, new PointF[] { new PointF(cx - 7, gy - 288), new PointF(cx + 7, gy - 288), new PointF(cx + 5, gy - 278), new PointF(cx - 5, gy - 278) });
+            g.FillPolygon(tie, new PointF[] { new PointF(cx - 5, gy - 278), new PointF(cx + 5, gy - 278), new PointF(cx + 8, gy - 214), new PointF(cx, gy - 204), new PointF(cx - 8, gy - 214) });
+        }
+        using (var tieLight = new Pen(Color.FromArgb(50, 132, 160, 228), 1f))
+            g.DrawLine(tieLight, cx - 2, gy - 276, cx - 5, gy - 214);
+
+        // arms
+        DrawCapsule(g, new PointF(cx - 43, gy - 280), new PointF(cx - 50, gy - 226), 17f, shirtHi, shirtLo);
+        DrawCapsule(g, new PointF(cx - 50, gy - 226), new PointF(cx - 47, gy - 176), 14f, shirtHi, shirtLo);
+        DrawCapsule(g, new PointF(cx + 43, gy - 280), new PointF(cx + 50, gy - 226), 17f, shirtHi, shirtLo);
+        DrawCapsule(g, new PointF(cx + 50, gy - 226), new PointF(cx + 47, gy - 176), 14f, shirtHi, shirtLo);
+        using (var seam = new Pen(Color.FromArgb(46, 140, 156, 186), 1.1f))
+        {
+            g.DrawArc(seam, cx - 52, gy - 284, 18, 14, 250, 90);
+            g.DrawArc(seam, cx + 34, gy - 284, 18, 14, 200, 90);
+        }
+        using (var sleeveFold = new Pen(Color.FromArgb(32, 130, 144, 170), 1.2f))
+        {
+            g.DrawArc(sleeveFold, cx - 55, gy - 236, 13, 18, 250, 90);
+            g.DrawArc(sleeveFold, cx + 43, gy - 236, 13, 18, 200, 90);
+        }
+        using (var cuff = new SolidBrush(Color.FromArgb(242, 246, 252)))
+        {
+            FillRounded(g, cuff, new Rectangle(cx - 55, gy - 182, 16, 12), 3);
+            FillRounded(g, cuff, new Rectangle(cx + 39, gy - 182, 16, 12), 3);
+        }
+        using (var cuffLine = new Pen(Color.FromArgb(78, 150, 164, 188), 1f))
+        {
+            g.DrawLine(cuffLine, cx - 55, gy - 177, cx - 39, gy - 177);
+            g.DrawLine(cuffLine, cx + 39, gy - 177, cx + 55, gy - 177);
+        }
+        // hands
+        using (var hand = new LinearGradientBrush(new Rectangle(cx - 57, gy - 176, 18, 24), skinHi, skinMid, 0f))
+        {
+            FillRounded(g, hand, new Rectangle(cx - 56, gy - 176, 16, 22), 7);
+            FillRounded(g, hand, new Rectangle(cx + 40, gy - 176, 16, 22), 7);
+        }
+        using (var thumb = new Pen(Color.FromArgb(50, 150, 96, 64), 1f))
+        {
+            g.DrawArc(thumb, cx - 58, gy - 170, 10, 12, 270, 120);
+            g.DrawArc(thumb, cx + 38, gy - 170, 10, 12, 150, 120);
         }
 
         // neck
-        using (var neck = new LinearGradientBrush(new Rectangle(cx - 11, gy - 234, 24, 30), skinHi, skinLo, 0f))
-            FillRounded(g, neck, new Rectangle(cx - 11, gy - 236, 24, 28), 9);
-        using (var chinShadow = new SolidBrush(Color.FromArgb(70, 120, 60, 40)))
-            g.FillEllipse(chinShadow, cx - 15, gy - 241, 30, 14);
+        using (var neck = new LinearGradientBrush(new Rectangle(cx - 10, gy - 306, 20, 24), skinMid, skinLo, 0f))
+            FillRounded(g, neck, new Rectangle(cx - 10, gy - 308, 20, 24), 8);
+        using (var neckShade = new SolidBrush(Color.FromArgb(96, 112, 64, 42)))
+            g.FillEllipse(neckShade, cx - 11, gy - 307, 22, 13);
+        using (var chinCast = new SolidBrush(Color.FromArgb(70, 96, 52, 34)))
+            g.FillEllipse(chinCast, cx - 8, gy - 304, 16, 7);
 
-        // arms, crossed
-        DrawCapsule(g, new PointF(cx - 46, gy - 210), new PointF(cx - 53, gy - 188), 18f, clothHi, clothLo);
-        DrawCapsule(g, new PointF(cx - 53, gy - 188), new PointF(cx + 12, gy - 170), 17f, clothHi, clothLo);
-        DrawCapsule(g, new PointF(cx + 46, gy - 210), new PointF(cx + 53, gy - 192), 18f, clothHi, clothLo);
-        DrawCapsule(g, new PointF(cx + 53, gy - 192), new PointF(cx - 12, gy - 178), 17f, clothHi, clothLo);
-        using (var handL = new LinearGradientBrush(new Rectangle(cx + 4, gy - 184, 18, 17), skinHi, skinMid, 0f))
-            g.FillEllipse(handL, cx + 5, gy - 184, 17, 16);
-        using (var handR = new LinearGradientBrush(new Rectangle(cx - 18, gy - 190, 18, 17), skinHi, skinMid, 0f))
-            g.FillEllipse(handR, cx - 17, gy - 190, 17, 16);
-        using (var grip = new Pen(Color.FromArgb(60, 150, 90, 56), 1.5f))
+        // head with a tapered jaw
+        using (var headPath = new GraphicsPath())
         {
-            g.DrawArc(grip, cx + 8, gy - 180, 11, 9, 200, 130);
-            g.DrawArc(grip, cx - 14, gy - 186, 11, 9, 200, 130);
+            headPath.AddBezier(cx - 18, gy - 330, cx - 18, gy - 346, cx + 18, gy - 346, cx + 18, gy - 330);
+            headPath.AddBezier(cx + 18, gy - 330, cx + 18, gy - 318, cx + 10, gy - 303, cx, gy - 300);
+            headPath.AddBezier(cx, gy - 300, cx - 10, gy - 303, cx - 18, gy - 318, cx - 18, gy - 330);
+            headPath.CloseFigure();
+            using (var face = new LinearGradientBrush(new Rectangle(cx - 18, gy - 346, 36, 46), skinHi, skinMid, 100f))
+                g.FillPath(face, headPath);
+            using (var side = new SolidBrush(Color.FromArgb(44, 120, 66, 40)))
+                g.FillEllipse(side, cx + 3, gy - 340, 17, 38);
+            using (var cheek = new SolidBrush(Color.FromArgb(52, 255, 230, 206)))
+            {
+                g.FillEllipse(cheek, cx - 15, gy - 326, 12, 14);
+                g.FillEllipse(cheek, cx + 3, gy - 326, 12, 14);
+            }
+            using (var jaw = new SolidBrush(Color.FromArgb(34, 120, 66, 40)))
+                g.FillEllipse(jaw, cx - 12, gy - 308, 24, 8);
+            using (var stubble = new SolidBrush(Color.FromArgb(12, 60, 40, 30)))
+                g.FillEllipse(stubble, cx - 12, gy - 311, 24, 12);
+            using (var browBone = new SolidBrush(Color.FromArgb(30, 255, 238, 222)))
+                g.FillEllipse(browBone, cx - 13, gy - 334, 26, 9);
+            using (var cheekBone = new SolidBrush(Color.FromArgb(26, 150, 92, 62)))
+            {
+                g.FillEllipse(cheekBone, cx - 17, gy - 316, 11, 7);
+                g.FillEllipse(cheekBone, cx + 6, gy - 316, 11, 7);
+            }
+            using (var forehead = new SolidBrush(Color.FromArgb(34, 255, 244, 230)))
+                g.FillEllipse(forehead, cx - 10, gy - 338, 20, 10);
         }
-
-        // head
-        var head = new Rectangle(cx - 38, gy - 294, 76, 80);
-        using (var face = new LinearGradientBrush(head, skinHi, skinLo, 90f))
-            g.FillEllipse(face, head);
-        using (var side = new SolidBrush(Color.FromArgb(28, 120, 60, 30)))
-            g.FillEllipse(side, cx + 4, gy - 288, 36, 74);
-        using (var forehead = new SolidBrush(Color.FromArgb(34, 255, 236, 220)))
-            g.FillEllipse(forehead, cx - 26, gy - 286, 30, 18);
-        using (var jaw = new SolidBrush(Color.FromArgb(26, 255, 236, 220)))
-            g.FillEllipse(jaw, cx - 16, gy - 238, 32, 14);
 
         // ears
-        using (var ear = new LinearGradientBrush(new Rectangle(cx - 48, gy - 262, 12, 18), skinMid, skinLo, 0f))
-            g.FillEllipse(ear, cx - 48, gy - 262, 11, 18);
-        using (var ear2 = new LinearGradientBrush(new Rectangle(cx + 37, gy - 262, 12, 18), skinMid, skinLo, 0f))
-            g.FillEllipse(ear2, cx + 37, gy - 262, 11, 18);
-        using (var earIn = new Pen(Color.FromArgb(60, 150, 88, 56), 1.6f))
+        using (var ear = new SolidBrush(Color.FromArgb(228, 174, 134)))
         {
-            g.DrawArc(earIn, cx - 45, gy - 258, 6, 9, 90, 180);
-            g.DrawArc(earIn, cx + 39, gy - 258, 6, 9, 90, 180);
+            g.FillEllipse(ear, cx - 20, gy - 325, 7, 13);
+            g.FillEllipse(ear, cx + 13, gy - 325, 7, 13);
+        }
+        using (var earIn = new Pen(Color.FromArgb(66, 140, 90, 62), 1f))
+        {
+            g.DrawArc(earIn, cx - 19, gy - 322, 5, 7, 90, 180);
+            g.DrawArc(earIn, cx + 14, gy - 322, 5, 7, 90, 180);
         }
 
-        // hair
-        var cap = new Rectangle(cx - 42, gy - 308, 84, 66);
+        // short hair with a side part
+        var cap = new Rectangle(cx - 20, gy - 350, 40, 42);
         using (var hp = new GraphicsPath())
         {
             hp.AddArc(cap, 180, 180);
             hp.AddBezier(
-                new PointF(cap.Right, cap.Y + 28),
-                new PointF(cx + 24, cap.Y + 23),
-                new PointF(cx - 20, cap.Y + 25),
-                new PointF(cap.X + 2, cap.Y + 29));
+                new PointF(cap.Right, cap.Y + 23),
+                new PointF(cx + 10, cap.Y + 17),
+                new PointF(cx - 10, cap.Y + 16),
+                new PointF(cap.X + 1, cap.Y + 22));
             hp.CloseFigure();
-            using var hb = new LinearGradientBrush(cap, Color.FromArgb(96, 68, 50), Color.FromArgb(18, 12, 10), 90f);
+            using var hb = new LinearGradientBrush(cap, Color.FromArgb(92, 70, 54), Color.FromArgb(22, 16, 12), 90f);
             g.FillPath(hb, hp);
         }
-        using (var spec = new SolidBrush(Color.FromArgb(80, 255, 242, 222)))
-            g.FillEllipse(spec, cx - 28, gy - 302, 32, 13);
-        using (var strand = new Pen(Color.FromArgb(46, 255, 238, 216), 1.7f))
+        using (var part = new Pen(Color.FromArgb(58, 214, 184, 156), 1.4f))
+            g.DrawLine(part, cx - 6, gy - 348, cx - 3, gy - 332);
+        using (var strand = new Pen(Color.FromArgb(46, 16, 11, 8), 1.2f))
         {
-            g.DrawArc(strand, cx - 34, gy - 300, 44, 26, 200, 80);
-            g.DrawArc(strand, cx - 6, gy - 298, 46, 24, 210, 70);
+            g.DrawArc(strand, cx - 16, gy - 346, 22, 14, 210, 80);
+            g.DrawArc(strand, cx + 0, gy - 346, 20, 13, 250, 70);
+            g.DrawLine(strand, cx - 12, gy - 335, cx - 6, gy - 332);
         }
-        using (var sideburn = new SolidBrush(Color.FromArgb(30, 12, 10)))
-            g.FillEllipse(sideburn, cx + 30, gy - 282, 10, 18);
+        using (var sheen = new Pen(Color.FromArgb(80, 198, 168, 140), 1.5f))
+            g.DrawArc(sheen, cap.X + 8, cap.Y + 6, cap.Width - 18, 14, 200, 80);
+        using (var sideburn = new SolidBrush(Color.FromArgb(34, 24, 18)))
+        {
+            g.FillRectangle(sideburn, cx - 18, gy - 332, 3, 12);
+            g.FillRectangle(sideburn, cx + 15, gy - 332, 3, 12);
+        }
 
-        // eyes
-        bool blink = (heroTick % 120) < 5;
+        // brows
+        using (var brow = new Pen(Color.FromArgb(54, 55, 38), 1.6f))
+        {
+            g.DrawArc(brow, cx - 16, gy - 329, 12, 6, 200, 120);
+            g.DrawArc(brow, cx + 4, gy - 329, 12, 6, 200, 120);
+        }
+
+        // eyes: at portrait size the iris carries the expression, not the sclera
+        bool blink = (heroTick % 140) < 5;
+        using (var socket = new SolidBrush(Color.FromArgb(24, 118, 68, 44)))
+        {
+            g.FillEllipse(socket, cx - 16, gy - 328, 13, 9);
+            g.FillEllipse(socket, cx + 3, gy - 328, 13, 9);
+        }
         if (!blink)
         {
-            using (var white = new SolidBrush(Color.FromArgb(252, 250, 246)))
+            using (var eye = new SolidBrush(Color.FromArgb(56, 40, 28)))
             {
-                g.FillEllipse(white, cx - 21, gy - 268, 12, 13);
-                g.FillEllipse(white, cx + 9, gy - 268, 12, 13);
+                g.FillEllipse(eye, cx - 14, gy - 323, 9, 5.4f);
+                g.FillEllipse(eye, cx + 5, gy - 323, 9, 5.4f);
             }
-            using (var iris = new SolidBrush(Color.FromArgb(52, 34, 24)))
+            using (var iris = new SolidBrush(Color.FromArgb(96, 66, 42)))
             {
-                g.FillEllipse(iris, cx - 18, gy - 266, 8, 9);
-                g.FillEllipse(iris, cx + 12, gy - 266, 8, 9);
+                g.FillEllipse(iris, cx - 12, gy - 322.4f, 5.4f, 4.8f);
+                g.FillEllipse(iris, cx + 7, gy - 322.4f, 5.4f, 4.8f);
             }
-            using (var pupil = new SolidBrush(Color.FromArgb(16, 10, 8)))
+            using (var pupil = new SolidBrush(Color.FromArgb(20, 14, 10)))
             {
-                g.FillEllipse(pupil, cx - 16, gy - 264, 4, 5);
-                g.FillEllipse(pupil, cx + 14, gy - 264, 4, 5);
+                g.FillEllipse(pupil, cx - 10.6f, gy - 322, 3, 3.6f);
+                g.FillEllipse(pupil, cx + 8.4f, gy - 322, 3, 3.6f);
             }
-            using (var glint = new SolidBrush(Color.White))
+            using (var glint = new SolidBrush(Color.FromArgb(235, 255, 255, 255)))
             {
-                g.FillEllipse(glint, cx - 16, gy - 265, 2.6f, 2.6f);
-                g.FillEllipse(glint, cx + 14, gy - 265, 2.6f, 2.6f);
+                g.FillEllipse(glint, cx - 10.4f, gy - 322, 1.5f, 1.5f);
+                g.FillEllipse(glint, cx + 8.6f, gy - 322, 1.5f, 1.5f);
             }
-            using (var lid = new Pen(Color.FromArgb(90, 90, 52, 32), 1.6f))
+            using (var lid = new Pen(Color.FromArgb(120, 64, 42, 26), 1.3f))
             {
-                g.DrawArc(lid, cx - 21, gy - 270, 12, 12, 200, 140);
-                g.DrawArc(lid, cx + 9, gy - 270, 12, 12, 200, 140);
+                g.DrawArc(lid, cx - 15, gy - 326, 11, 6, 195, 150);
+                g.DrawArc(lid, cx + 4, gy - 326, 11, 6, 195, 150);
+            }
+            using (var lowerLid = new Pen(Color.FromArgb(70, 210, 160, 130), 1f))
+            {
+                g.DrawArc(lowerLid, cx - 14, gy - 321, 9, 5, 20, 140);
+                g.DrawArc(lowerLid, cx + 5, gy - 321, 9, 5, 20, 140);
             }
         }
         else
         {
-            using var lid = new Pen(Color.FromArgb(80, 60, 36, 22), 2f);
-            g.DrawLine(lid, cx - 19, gy - 261, cx - 11, gy - 261);
-            g.DrawLine(lid, cx + 11, gy - 261, cx + 19, gy - 261);
+            using var lid = new Pen(Color.FromArgb(110, 64, 42, 26), 1.6f);
+            g.DrawArc(lid, cx - 14, gy - 322, 9, 4, 200, 140);
+            g.DrawArc(lid, cx + 5, gy - 322, 9, 4, 200, 140);
         }
 
-        // brows, nose, mouth
-        using (var ink = new Pen(Color.FromArgb(58, 36, 24), 2.4f))
+        // nose
+        using (var bridge = new Pen(Color.FromArgb(44, 160, 104, 74), 1.2f))
+            g.DrawLine(bridge, cx - 1, gy - 322, cx - 1, gy - 312);
+        using (var noseTip = new SolidBrush(Color.FromArgb(56, 255, 232, 210)))
+            g.FillEllipse(noseTip, cx - 3, gy - 313, 6, 5);
+        using (var nostril = new Pen(Color.FromArgb(70, 128, 76, 50), 1.1f))
         {
-            g.DrawLine(ink, cx - 24, gy - 277, cx - 11, gy - 276);
-            g.DrawLine(ink, cx + 9, gy - 276, cx + 22, gy - 277);
-        }
-        using (var nose = new Pen(Color.FromArgb(64, 150, 90, 56), 1.9f))
-        {
-            g.DrawArc(nose, cx - 5, gy - 258, 10, 10, 300, 120);
-            g.DrawLine(nose, cx + 2, gy - 256, cx + 4, gy - 252);
-        }
-        using (var smile = new Pen(Color.FromArgb(96, 70, 34, 22), 2.6f))
-            g.DrawArc(smile, cx - 13, gy - 246, 26, 17, 20, 120);
-        using (var lip = new SolidBrush(Color.FromArgb(60, 210, 110, 90)))
-            g.FillEllipse(lip, cx - 7, gy - 238, 14, 6);
-        using (var blush = new SolidBrush(Color.FromArgb(50, 236, 118, 98)))
-        {
-            g.FillEllipse(blush, cx - 33, gy - 258, 12, 8);
-            g.FillEllipse(blush, cx + 21, gy - 258, 12, 8);
+            g.DrawArc(nostril, cx - 6, gy - 311, 5, 3, 200, 140);
+            g.DrawArc(nostril, cx + 1, gy - 311, 5, 3, 200, 140);
         }
 
-        // cool rim light from the blue panel
-        using (var rimLight = new Pen(Color.FromArgb(58, 196, 214, 255), 2.6f))
+        // mouth
+        using (var lip = new SolidBrush(Color.FromArgb(72, 198, 130, 110)))
+            g.FillEllipse(lip, cx - 7, gy - 307, 14, 5);
+        using (var mouth = new Pen(Color.FromArgb(126, 142, 80, 62), 1.2f))
+            g.DrawArc(mouth, cx - 7, gy - 308, 14, 5, 190, 160);
+
+        // rim light
+        using (var rimLight = new Pen(Color.FromArgb(44, 196, 214, 255), 1.8f))
         {
-            g.DrawArc(rimLight, torso.X - 1, torso.Y + 6, torso.Width, torso.Height - 14, 300, 66);
-            g.DrawArc(rimLight, head.X - 1, head.Y + 2, head.Width, head.Height - 4, 296, 60);
+            g.DrawArc(rimLight, cx - 19, gy - 344, 38, 40, 300, 60);
+            g.DrawLine(rimLight, cx + 46, gy - 270, cx + 35, gy - 198);
         }
     }
 
@@ -769,36 +864,33 @@ public class LoginForm : Form
         g.DrawLine(pen, a, b);
     }
 
-    private void DrawSneaker(Graphics g, int x, int y, float angle)
+    private void DrawShoe(Graphics g, int x, int y, float angle)
     {
         var state = g.Save();
-        g.TranslateTransform(x + 29, y + 12);
+        g.TranslateTransform(x + 28, y + 10);
         g.RotateTransform(angle);
-        g.TranslateTransform(-(x + 29), -(y + 12));
+        g.TranslateTransform(-(x + 28), -(y + 10));
 
         using (var shadow = new SolidBrush(Color.FromArgb(38, 8, 12, 40)))
-            g.FillEllipse(shadow, x - 6, y + 22, 68, 9);
-        using (var outsole = new SolidBrush(Color.FromArgb(198, 208, 226)))
-            FillRounded(g, outsole, new Rectangle(x, y + 15, 58, 10), 5);
-        using (var tread = new SolidBrush(Color.FromArgb(150, 166, 192)))
-            FillRounded(g, tread, new Rectangle(x + 4, y + 21, 50, 4), 2);
-        using (var upper = new LinearGradientBrush(new Rectangle(x, y, 56, 20), Color.FromArgb(255, 255, 255), Color.FromArgb(214, 222, 236), 90f))
-            FillRounded(g, upper, new Rectangle(x + 1, y + 2, 53, 15), 7);
-        using (var toe = new SolidBrush(Color.FromArgb(252, 254, 255)))
-            g.FillEllipse(toe, x + 33, y + 3, 25, 15);
-        using (var heel = new SolidBrush(Color.FromArgb(232, 238, 248)))
-            FillRounded(g, heel, new Rectangle(x, y + 4, 13, 13), 6);
-        using (var line = new Pen(Color.FromArgb(120, 170, 184, 208), 1.4f))
-            g.DrawArc(line, x + 4, y + 3, 48, 14, 190, 120);
-        using (var stripe = new SolidBrush(Color.FromArgb(74, 90, 245)))
-            FillRounded(g, stripe, new Rectangle(x + 9, y + 10, 18, 4), 2);
-        using (var lace = new Pen(Color.FromArgb(140, 162, 190), 1.7f))
+            g.FillEllipse(shadow, x - 6, y + 19, 70, 8);
+        using (var sole = new SolidBrush(Color.FromArgb(30, 23, 19)))
+            FillRounded(g, sole, new Rectangle(x, y + 15, 58, 8), 4);
+        using (var heel = new SolidBrush(Color.FromArgb(20, 15, 12)))
+            FillRounded(g, heel, new Rectangle(x + 1, y + 18, 15, 6), 2);
+        using (var upper = new LinearGradientBrush(new Rectangle(x, y, 58, 18), Color.FromArgb(122, 80, 54), Color.FromArgb(56, 34, 23), 90f))
+            FillRounded(g, upper, new Rectangle(x + 1, y + 3, 56, 14), 6);
+        using (var toe = new SolidBrush(Color.FromArgb(140, 94, 64)))
+            g.FillEllipse(toe, x + 36, y + 3, 21, 14);
+        using (var capLine = new Pen(Color.FromArgb(80, 40, 24, 16), 1f))
+            g.DrawArc(capLine, x + 36, y + 4, 20, 12, 270, 90);
+        using (var shine = new SolidBrush(Color.FromArgb(70, 255, 232, 204)))
+            g.FillEllipse(shine, x + 14, y + 5, 22, 5);
+        using (var lace = new Pen(Color.FromArgb(150, 216, 192, 168), 1.1f))
         {
-            g.DrawLine(lace, x + 18, y + 3, x + 24, y + 9);
-            g.DrawLine(lace, x + 25, y + 3, x + 31, y + 9);
+            g.DrawLine(lace, x + 18, y + 5, x + 24, y + 10);
+            g.DrawLine(lace, x + 25, y + 5, x + 31, y + 10);
+            g.DrawLine(lace, x + 32, y + 5, x + 38, y + 10);
         }
-        using (var hi = new Pen(Color.FromArgb(170, 255, 255, 255), 1.6f))
-            g.DrawArc(hi, x + 10, y + 1, 28, 12, 200, 100);
         g.Restore(state);
     }
 
