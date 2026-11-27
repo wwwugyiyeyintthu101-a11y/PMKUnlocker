@@ -637,6 +637,331 @@ try
             "AbiIsArm64 accepts arm64 ABI lists and refuses 32-bit/empty");
     }
 
+    // ---- GLK1 profile maker: format, symbol sources, BTF layout, assembly -------------------------
+    // GhostLock loads an exact-release offset table. The shipped set covers the kernels we could verify,
+    // and the maker is how a shop assembles one for a new build: symbols from System.map / root kallsyms /
+    // vmlinux, struct offsets from BTF when present, everything else inherited from a same-family profile
+    // and named in the report. These checks pin the format, each reader, and the inheritance contract.
+    static string SymbolNameFor(string key) => key == "slide_nfulnl_logger" ? "nfulnl_logger"
+        : key == "slide_loggers_0_1" ? "loggers"
+        : key == "slide_boot_id" ? "boot_id"
+        : key;
+
+    static Glk1Profile MakeProfile(string release, ulong bump = 0)
+    {
+        var profile = new Glk1Profile { Release = release };
+        profile.Set("meta", "kernel_major", 5);
+        profile.Set("meta", "safe_mode", 0);
+        ulong[] offsetSeed = { 0x2e42380, 0x2dfd688, 0x2f4d000, 0x2f51ac0, 0x2fa3dd0, 0x23ba568, 0x23b8110, 0x2d01ec8, 0x2d01df0, 0x2fba044 };
+        for (int i = 0; i < Glk1Profile.OffsetKeys.Length; i++)
+            profile.Set("offset", Glk1Profile.OffsetKeys[i], offsetSeed[i] + bump);
+        ulong[] taskSeed = { 0x7c, 0x84, 0x400, 0x884, 0x898, 0x8a8, 0x8b0, 0x5d8, 0x5dc, 0x598, 0x790, 0x798, 0x7a8, 0x4d0, 0x860 };
+        for (int i = 0; i < Glk1Profile.TaskStructKeys.Length; i++)
+            profile.Set("task_struct", Glk1Profile.TaskStructKeys[i], taskSeed[i]);
+        profile.Set("cred", "copy_size", 0xb0);
+        profile.Set("cred", "caps_offset", 0x30);
+        profile.Set("cred", "caps_count", 3);
+        profile.Set("cred", "caps_value", 0x1ffffffffff);
+        profile.Set("kernel", "mm_struct_sz", 0x400);
+        profile.Set("kernel", "kernel_phys_load", 0xa8000000);
+        profile.Set("kernel", "kernelsnitch_collisions", 8);
+        profile.Set("execution.heap", "spray_count", 64);
+        profile.Set("route.select_stack", "waiter_shift", 0xfffffffffffffffeUL);
+        return profile;
+    }
+
+    static void PutU16(byte[] target, int at, ushort value)
+    {
+        BinaryPrimitives.WriteUInt16LittleEndian(target.AsSpan(at), value);
+    }
+
+    static void PutU32(byte[] target, int at, uint value)
+    {
+        BinaryPrimitives.WriteUInt32LittleEndian(target.AsSpan(at), value);
+    }
+
+    static byte[] BuildBtfBlob()
+    {
+        var strings = new List<byte> { 0 };
+        int AddName(string text)
+        {
+            int at = strings.Count;
+            strings.AddRange(Encoding.ASCII.GetBytes(text));
+            strings.Add(0);
+            return at;
+        }
+        int nameTask = AddName("task_struct");
+        int nameCred = AddName("cred");
+        int nameMm = AddName("mm_struct");
+        int nameInt = AddName("int");
+        int nameCaps = AddName("cap_effective");
+        int[] memberNames = new int[Glk1Profile.TaskStructKeys.Length];
+        for (int i = 0; i < memberNames.Length; i++) memberNames[i] = AddName(Glk1Profile.TaskStructKeys[i]);
+
+        var types = new List<byte>();
+        void Type32(uint value)
+        {
+            types.Add((byte)(value & 0xFF));
+            types.Add((byte)((value >> 8) & 0xFF));
+            types.Add((byte)((value >> 16) & 0xFF));
+            types.Add((byte)((value >> 24) & 0xFF));
+        }
+
+        // 1: int (the member type every field below points at)
+        Type32((uint)nameInt); Type32(1u << 24); Type32(4); Type32(0);
+        // 2: struct task_struct
+        Type32((uint)nameTask); Type32((4u << 24) | (uint)memberNames.Length); Type32(0x900);
+        for (int i = 0; i < memberNames.Length; i++)
+        {
+            Type32((uint)memberNames[i]);
+            Type32(1);
+            Type32((uint)((0x40 + i * 8) * 8)); // member offsets are bit offsets
+        }
+        // 3: struct cred (sizeof + cap_effective)
+        Type32((uint)nameCred); Type32((4u << 24) | 1u); Type32(0xb0);
+        Type32((uint)nameCaps); Type32(1); Type32(0x30u * 8);
+        // 4: struct mm_struct (sizeof only)
+        Type32((uint)nameMm); Type32(4u << 24); Type32(0x500);
+
+        byte[] blob = new byte[24 + types.Count + strings.Count];
+        PutU16(blob, 0, 0xEB9F);
+        blob[2] = 1;
+        PutU32(blob, 4, 24);
+        PutU32(blob, 8, 0);
+        PutU32(blob, 12, (uint)types.Count);
+        PutU32(blob, 16, (uint)types.Count);
+        PutU32(blob, 20, (uint)strings.Count);
+        types.CopyTo(blob, 24);
+        strings.CopyTo(blob, 24 + types.Count);
+        return blob;
+    }
+
+    static byte[] BuildElf()
+    {
+        byte[] strtab = Encoding.ASCII.GetBytes("\0_text\0init_task\0");
+        var symtab = new List<byte>(72);
+        symtab.AddRange(new byte[24]); // null symbol
+        void AddSymbol(int nameOffset, ulong value)
+        {
+            var entry = new byte[24];
+            PutU32(entry, 0, (uint)nameOffset);
+            entry[4] = 0x10; // STB_GLOBAL | STT_NOTYPE
+            PutU16(entry, 6, 1);
+            BinaryPrimitives.WriteUInt64LittleEndian(entry.AsSpan(8), value);
+            symtab.AddRange(entry);
+        }
+        AddSymbol(1, 0xffffffc010000000UL);
+        AddSymbol(7, 0xffffffc010002000UL);
+        byte[] shnames = Encoding.ASCII.GetBytes("\0.symtab\0.strtab\0.shstrtab\0");
+        int symtabAt = 64;
+        int strtabAt = symtabAt + symtab.Count;
+        int shnamesAt = strtabAt + strtab.Length;
+        int shdrAt = (shnamesAt + shnames.Length + 7) & ~7;
+        byte[] elf = new byte[shdrAt + 4 * 64];
+        elf[0] = 0x7F; elf[1] = (byte)'E'; elf[2] = (byte)'L'; elf[3] = (byte)'F';
+        elf[4] = 2; elf[5] = 1; elf[6] = 1;
+        PutU16(elf, 0x3A, 64);
+        PutU16(elf, 0x3C, 4);
+        PutU16(elf, 0x3E, 3);
+        BinaryPrimitives.WriteUInt64LittleEndian(elf.AsSpan(0x28), (ulong)shdrAt);
+        symtab.CopyTo(elf, symtabAt);
+        strtab.CopyTo(elf, strtabAt);
+        shnames.CopyTo(elf, shnamesAt);
+        void Section(int index, int name, uint type, int offset, int size, uint link, ulong entrySize)
+        {
+            int at = shdrAt + index * 64;
+            PutU32(elf, at, (uint)name);
+            PutU32(elf, at + 4, type);
+            BinaryPrimitives.WriteUInt64LittleEndian(elf.AsSpan(at + 24), (ulong)offset);
+            BinaryPrimitives.WriteUInt64LittleEndian(elf.AsSpan(at + 32), (ulong)size);
+            PutU32(elf, at + 40, link);
+            BinaryPrimitives.WriteUInt64LittleEndian(elf.AsSpan(at + 56), entrySize);
+        }
+        Section(1, 1, 2, symtabAt, symtab.Count, 2, 24);
+        Section(2, 10, 3, strtabAt, strtab.Length, 0, 0);
+        Section(3, 19, 3, shnamesAt, shnames.Length, 0, 0);
+        return elf;
+    }
+
+    Glk1Profile glkTemplate = MakeProfile("5.15.41-android13-8-test");
+    byte[] glkBytes = glkTemplate.ToBytes();
+    Check(Glk1Profile.TryParse(glkBytes, out Glk1Profile glkRound, out string glkRoundError) &&
+          glkRound.ToBytes().SequenceEqual(glkBytes) && glkRound.Release == glkTemplate.Release &&
+          glkRound.Format == 3 && glkRound.Issues().Count == 0,
+        "GLK1 writer and reader round-trip byte for byte and report no issues (" + glkRoundError + ")");
+
+    byte[] glkTrailing = new byte[glkBytes.Length + 1];
+    glkBytes.CopyTo(glkTrailing, 0);
+    byte[] glkBadMagic = (byte[])glkBytes.Clone();
+    glkBadMagic[0] = 0x22;
+    bool glkTrailingRefused = !Glk1Profile.TryParse(glkTrailing, out _, out string glkTrailError);
+    bool glkMagicRefused = !Glk1Profile.TryParse(glkBadMagic, out _, out string glkMagicError);
+    bool glkShortRefused = !Glk1Profile.TryParse(glkBytes.AsSpan(0, glkBytes.Length - 4).ToArray(), out _, out string glkShortError);
+    Check(glkTrailingRefused && glkTrailError.Contains("trailing") &&
+          glkMagicRefused && glkMagicError.Contains("signature") &&
+          glkShortRefused && glkShortError.Length > 0,
+        "GLK1 reader refuses trailing bytes, a bad signature and a truncated file");
+
+    Glk1Profile glkBroken = MakeProfile("5.15.41-android13-8-test");
+    glkBroken.Set("offset", "init_task", 0);
+    Check(glkBroken.Issues().Any(i => i.Contains("offset.init_task")) &&
+          MakeProfile("5.15.41-android13-8-test").Issues().Count == 0,
+        "GLK1 issues name a zeroed symbol offset and stay empty for a complete table");
+
+    string glkMap = "ffffffc010000000 T _text\n" +
+                    "ffffffc010002000 T init_task\n" +
+                    "0000000000000000 U absent_symbol\n" +
+                    "                w __crc_init_task\n";
+    Check(Glk1Symbols.TryParseText(glkMap, out Glk1Symbols glkMapSymbols, out string glkMapError) &&
+          glkMapSymbols.Addresses.Count == 2 && glkMapSymbols.ResolveTextBase() == 0xffffffc010000000 &&
+          glkMapSymbols.Addresses["init_task"] == 0xffffffc010002000 && glkMapError.Length == 0,
+        "System.map reader keeps named symbols, drops zero addresses, and finds _text");
+    Check(!Glk1Symbols.TryParseText("0000000000000000 T _text\n0000000000000000 T init_task\n", out _, out string glkZeroError) &&
+          glkZeroError.Contains("without root"),
+        "kallsyms read without root is refused with the root hint, not parsed as offset zero");
+
+    Check(Glk1Symbols.TryParseElf(BuildElf(), out Glk1Symbols glkElf, out string glkElfError) &&
+          glkElf.Addresses.Count == 2 && glkElf.Addresses["_text"] == 0xffffffc010000000 &&
+          glkElf.ResolveTextBase() == 0xffffffc010000000 && glkElf.Btf == null,
+        "ELF vmlinux reader returns the symbol table and the text base (" + glkElfError + ")");
+
+    Check(Glk1Btf.TryParse(BuildBtfBlob(), out Glk1StructOffsets glkBtf, out string glkBtfError) &&
+          glkBtf.HasTaskStruct && glkBtf.TaskStruct.Count == Glk1Profile.TaskStructKeys.Length &&
+          glkBtf.TaskStruct["prio"] == 0x40 &&
+          glkBtf.TaskStruct["seccomp"] == 0x40 + 14 * 8 &&
+          glkBtf.HasCredSize && glkBtf.CredSize == 0xb0 && glkBtf.HasCapsOffset && glkBtf.CapsOffset == 0x30 &&
+          glkBtf.HasMmStructSize && glkBtf.MmStructSize == 0x500,
+        "BTF reader maps every task_struct member, sizeof(struct cred), cap_effective and sizeof(mm_struct) (" + glkBtfError + ")");
+
+    var glkSymbolText = new StringBuilder("ffffffc010000000 T _text\n");
+    foreach (string key in Glk1Profile.OffsetKeys)
+        glkSymbolText.Append((0xffffffc010000000UL + glkTemplate.Get("offset", key, 0)).ToString("x16") + " T " + SymbolNameFor(key) + "\n");
+    Check(Glk1Symbols.TryParseText(glkSymbolText.ToString(), out Glk1Symbols glkSymbols, out _),
+        "synthetic System.map built from a profile template parses");
+
+    Glk1MakeResult glkMade = Glk1ProfileMaker.Build(new Glk1MakeRequest
+    {
+        Template = glkTemplate,
+        Release = "5.15.41-android13-8-99999",
+        Symbols = glkSymbols
+    });
+    Check(glkMade.Ok &&
+          glkMade.Profile.Release == "5.15.41-android13-8-99999" &&
+          glkMade.Derived.Count(d => d.StartsWith("offset.")) == Glk1Profile.OffsetKeys.Length &&
+          glkMade.Profile.Get("offset", "init_task", 0) == glkTemplate.Get("offset", "init_task", 0) &&
+          glkMade.Profile.Get("offset", "slide_boot_id", 0) == glkTemplate.Get("offset", "slide_boot_id", 0) &&
+          glkMade.Warnings.Any(w => w.Contains("no BTF")) &&
+          glkMade.Inherited.Any(i => i.StartsWith("task_struct.prio")) &&
+          glkMade.Inherited.Any(i => i.StartsWith("kernel.kernel_phys_load")),
+        "maker derives all ten symbol offsets from a System.map and names what it inherited");
+
+    Glk1MakeResult glkWithBtf = Glk1ProfileMaker.Build(new Glk1MakeRequest
+    {
+        Template = glkTemplate,
+        Release = "5.15.41-android13-8-77777",
+        Symbols = glkSymbols,
+        Structs = glkBtf
+    });
+    Check(glkWithBtf.Ok &&
+          glkWithBtf.Profile.Get("task_struct", "prio", 0) == 0x40 &&
+          glkWithBtf.Profile.Get("task_struct", "seccomp", 0) == 0x40 + 14 * 8 &&
+          glkWithBtf.Profile.Get("cred", "copy_size", 0) == 0xb0 &&
+          glkWithBtf.Profile.Get("kernel", "mm_struct_sz", 0) == 0x500 &&
+          !glkWithBtf.Warnings.Any(w => w.Contains("no BTF")) &&
+          glkWithBtf.Derived.Any(d => d.StartsWith("task_struct.seccomp")),
+        "maker takes task_struct / cred / mm_struct from BTF when a layout is supplied");
+
+    Check(!Glk1ProfileMaker.Build(new Glk1MakeRequest
+          {
+              Template = glkTemplate,
+              Release = glkTemplate.Release,
+              Symbols = glkSymbols
+          }).Ok,
+        "maker refuses to overwrite the release its template already carries");
+    Check(!Glk1ProfileMaker.Build(new Glk1MakeRequest { Template = glkTemplate, Release = "5.15.41-x" }).Ok,
+        "maker refuses a request with no symbols");
+    Check(!Glk1ProfileMaker.Build(new Glk1MakeRequest
+          {
+              Template = new Glk1Profile { Format = 1, Release = "5.15.40-old" },
+              Release = "5.15.40-new",
+              Symbols = glkSymbols
+          }).Ok,
+        "maker refuses a format 1 template that cannot carry the kernel section");
+
+    Glk1Symbols glkBelow;
+    Glk1Symbols.TryParseText("ffffffc020000000 T _text\nffffffc010000000 T init_task\n", out glkBelow, out _);
+    Glk1MakeResult glkBelowResult = Glk1ProfileMaker.Build(new Glk1MakeRequest
+    {
+        Template = glkTemplate,
+        Release = "5.15.41-android13-8-55555",
+        Symbols = glkBelow
+    });
+    Check(!glkBelowResult.Ok && glkBelowResult.Error.Contains("below the kernel text base"),
+        "maker refuses symbols that sit below the resolved text base");
+
+    Check(Glk1ProfileMaker.Family("5.15.41-android13-8-00004-g1c3825f8ac0a-ab14110541") == "5.15" &&
+          Glk1ProfileMaker.KernelMajor("6.1.118-android14-11") == 6 &&
+          Glk1ProfileMaker.Family("not-a-version") == "" &&
+          Glk1Profile.IsUsableRelease("5.15.41-android13-8") &&
+          !Glk1Profile.IsUsableRelease("5.15.41/../../evil") &&
+          !Glk1Profile.IsUsableRelease(""),
+        "release names are version-parsed for the family and refused when they are not file names");
+
+    string glkProfilesDir = Path.Combine(shippedExploits, "profiles");
+    string[] glkShipped = Directory.Exists(glkProfilesDir) ? Directory.GetFiles(glkProfilesDir, "*.bin") : Array.Empty<string>();
+    if (glkShipped.Length == 0)
+    {
+        Skip("shipped GLK1 profiles round-trip (bundled-tools is not in the checkout)");
+    }
+    else
+    {
+        int glkExact = glkShipped.Count(f =>
+        {
+            try
+            {
+                byte[] raw = File.ReadAllBytes(f);
+                return Glk1Profile.Parse(raw).ToBytes().SequenceEqual(raw);
+            }
+            catch (Exception) { return false; }
+        });
+        Check(glkExact == glkShipped.Length,
+            "every shipped GLK1 profile re-serialises byte for byte (" + glkExact + "/" + glkShipped.Length + ")");
+
+        var glkParsed = glkShipped
+            .Select(f => { try { return Glk1Profile.Parse(File.ReadAllBytes(f)); } catch (Exception) { return null; } })
+            .Where(p => p != null && p.Format >= 3 && p.Issues().Count == 0)
+            .ToList();
+        if (glkParsed.Count >= 2 && glkParsed[0].Release != glkParsed[1].Release)
+        {
+            Glk1Profile glkSource = glkParsed[0];
+            Glk1Profile glkTarget = glkParsed[1];
+            ulong glkBase = 0xffffffc010000000UL;
+            var glkRealText = new StringBuilder(glkBase.ToString("x16") + " T _text\n");
+            foreach (string key in Glk1Profile.OffsetKeys)
+                glkRealText.Append((glkBase + glkTarget.Get("offset", key, 0)).ToString("x16") + " T " + SymbolNameFor(key) + "\n");
+            Glk1Symbols glkRealSymbols;
+            Glk1Symbols.TryParseText(glkRealText.ToString(), out glkRealSymbols, out _);
+            Glk1MakeResult glkReal = Glk1ProfileMaker.Build(new Glk1MakeRequest
+            {
+                Template = glkSource,
+                Release = glkTarget.Release + "-maker",
+                Symbols = glkRealSymbols
+            });
+            bool glkAllMatch = glkReal.Ok && Glk1Profile.OffsetKeys.All(k =>
+                glkReal.Profile.Get("offset", k, 0) == glkTarget.Get("offset", k, 0));
+            Check(glkAllMatch,
+                "maker reproduces a shipped profile's ten symbol offsets from that build's System.map (" +
+                glkSource.Release + " → " + glkTarget.Release + ", " + (glkReal.Error ?? "ok") + ")");
+            Check(glkReal.Ok && glkReal.Profile.Get("task_struct", "cred", 0) == glkSource.Get("task_struct", "cred", 0),
+                "maker keeps the template struct layout when no BTF is supplied");
+        }
+        else
+        {
+            Skip("maker cross-profile reproduction needs two format 3 profiles");
+        }
+    }
+
+
     // Published fix floor — the gate must deny GhostLock at/above the branch floor, not only on the measured list
     Check(KernelExploit.GhostLockFixed("5.15.212-android13-8") &&
           KernelExploit.GhostLockFixed("6.6.140-android15") &&

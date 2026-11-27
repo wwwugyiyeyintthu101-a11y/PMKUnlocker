@@ -36,6 +36,11 @@
     <Compile Include="../../PMKUnlocker/src/ShopServices.cs" Link="ShopServices.cs" />
     <Compile Include="../../PMKUnlocker/src/QcLoaderSession.cs" Link="QcLoaderSession.cs" />
     <Compile Include="../../PMKUnlocker/src/KernelExploit.cs" Link="KernelExploit.cs" />
+    <!-- GLK1 profile format + maker: byte-exact reader/writer, symbol and BTF sources, assembly contract. -->
+    <Compile Include="../../PMKUnlocker/src/Glk1Profile.cs" Link="Glk1Profile.cs" />
+    <Compile Include="../../PMKUnlocker/src/Glk1Symbols.cs" Link="Glk1Symbols.cs" />
+    <Compile Include="../../PMKUnlocker/src/Glk1Btf.cs" Link="Glk1Btf.cs" />
+    <Compile Include="../../PMKUnlocker/src/Glk1ProfileMaker.cs" Link="Glk1ProfileMaker.cs" />
     <!-- Root state without trusting one `su` binary: manager package + /proc/modules + id, pure parsers. -->
     <Compile Include="../../PMKUnlocker/src/RootProbe.cs" Link="RootProbe.cs" />
     <!-- A7: what the last boot was after a reconnect - pstore dump, panic markers, boot reason. No phone. -->

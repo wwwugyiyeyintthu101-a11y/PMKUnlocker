@@ -152,7 +152,7 @@ namespace PMKUnlocker
             // Root 1 / Root 2 ရွေးချယ်မှုကို ဖုန်းရဲ့ kernel/ABI သိပြီးမှ ပြ — dialog က ဒီဖုန်းမှာ
             // ဘယ် method ရနိုင်တယ်/မရနိုင်ဘူးကို တိတိကျကျ ပြမယ် (မစမ်းခင်)။
             string deviceAbi = (await ExecuteCommandQuickAsync("adb.exe", "shell getprop ro.product.cpu.abi")).Trim();
-            (bool cancelPick, ExploitEntry pickedEntry) = PickTempRootModel(exploitsRoot, fp, deviceAbi);
+            (bool cancelPick, ExploitEntry pickedEntry) = await PickTempRootModel(exploitsRoot, fp, deviceAbi);
             if (cancelPick)
             {
                 Log("[i] Temp Root cancelled — root method မရွေးဘူး။", Color.Orange);
@@ -629,7 +629,7 @@ Log("[!] Provision settings not applied — Android 11+ may need temp root (Magi
 
         // Temp Root model list — manifest ထဲက enabled entry တွေ payload status နဲ့ ရွေးခိုင်း
         // Cancel=true=ပယ် · Entry=null=Auto(match) · Entry!=null=ရွေးထားတဲ့ Root (Root 1 / Root 2)
-        private (bool Cancel, ExploitEntry Entry) PickTempRootModel(string exploitsRoot, DeviceFingerprint fp, string abi)
+        private async Task<(bool Cancel, ExploitEntry Entry)> PickTempRootModel(string exploitsRoot, DeviceFingerprint fp, string abi)
         {
             ExploitManifest manifest = KernelExploit.LoadManifest(Path.Combine(exploitsRoot, "manifest.json"));
             List<ExploitEntry> entries = manifest.Exploits.Where(e => e.Enabled).ToList();
@@ -682,26 +682,34 @@ Log("[!] Provision settings not applied — Android 11+ may need temp root (Magi
                 .ThenBy(t => t.Index)
                 .Select(t => t.Entry)
                 .ToList();
-            int rootNo = 0;
-            foreach (ExploitEntry e in ordered)
+            // Row text for one entry; after the profile maker writes a profile the same function refreshes
+            // that row so the operator sees the new ✓ without closing and reopening the picker.
+            (string Label, bool Ready) RowLabel(ExploitEntry e, int row)
             {
-                rootNo++;
                 bool ghost = IsGhostLockExploit(e);
                 KernelExploit.DevicePreflight pre = KernelExploit.PreflightDeviceEntry(exploitsRoot, e, fp, abi);
                 bool rdy = pre.Runnable && Ready(exploitsRoot, e);
                 string kmi = KernelExploit.KmiTarget(fp.Kernel) is string k
                     ? "KMI " + k + " · " + KernelExploit.KmiModuleStatus(k)
                     : "KMI မသိ";
-                string name = "Root " + rootNo + "  ·  " +
+                string name = "Root " + row + "  ·  " +
                               (ghost ? "GhostLock (kernel exploit)" : "DFRoot (APK + KernelSU)");
                 string meta = ghost
                     ? "profile " + profileCount + " ခု (exact လို) · KernelSU မလို"
                     : "profile မလို · " + kmi;
                 string status = rdy ? "   ✓ ready" : "   ✗ " + (pre.BlockReason ?? "payload missing");
                 if (status.Length > 96) status = status.Substring(0, 93) + "…";
-                labels.Add(name + "   ·   " + meta + status);
+                return (name + "   ·   " + meta + status, rdy);
+            }
+
+            int rootNo = 0;
+            foreach (ExploitEntry e in ordered)
+            {
+                rootNo++;
+                (string rowLabel, bool rowReady) = RowLabel(e, rootNo);
+                labels.Add(rowLabel);
                 map.Add(e);
-                readyFlags.Add(rdy);
+                readyFlags.Add(rowReady);
             }
 
             bool dark = !lightTheme;
@@ -746,7 +754,7 @@ Log("[!] Provision settings not applied — Android 11+ may need temp root (Magi
                 Height = 50,
                 Text = "Root 1 = GhostLock — kernel ကို တိုက်ရိုက်ရိုက် (profile တိတိကျကျ လို၊ KernelSU မလို၊ panic အန္တရာယ် ရှိ)" + Environment.NewLine +
                        "Root 2 = DFRoot — APK install + KernelSU module (profile မလို၊ KernelSU app ကျန်)" + Environment.NewLine +
-                       "✓ စိမ်း = ဒီဖုန်းမှာ စမ်းနိုင်တယ်  ·  ✗ နီ = ဘာကြောင့် မရနိုင်လဲ (profile/ABI/APK)  ·  Auto = ဖုန်းနဲ့ ကိုက်တဲ့အစီအစဉ်",
+                       "✓ စိမ်း = ဒီဖုန်းမှာ စမ်းနိုင်တယ်  ·  ✗ နီ = ဘာကြောင့် မရနိုင်လဲ (profile/ABI/APK)  ·  Auto = ဖုန်းနဲ့ ကိုက်တဲ့အစီအစဉ်  ·  🧩 = profile မရှိရင် ဒီ build အတွက် ထုတ်",
                 ForeColor = hintC,
                 Font = new Font("Segoe UI", 8.5f)
             };
@@ -811,7 +819,53 @@ Log("[!] Provision settings not applied — Android 11+ may need temp root (Magi
             };
             ok.FlatAppearance.BorderSize = 0;
             ok.FlatAppearance.MouseOverBackColor = dark ? Color.FromArgb(0, 145, 235) : Color.FromArgb(0, 115, 180);
-            dlg.Controls.AddRange(new Control[] { title, hint, list, cancel, ok });
+            // GLK1 profile maker — Root 1 (GhostLock) needs an exact-release profile. When the phone's kernel
+            // has none, this is where the shop assembles and saves one without leaving the flow.
+            bool hasGhost = false;
+            foreach (ExploitEntry known in ordered)
+                if (IsGhostLockExploit(known)) { hasGhost = true; break; }
+            var profileMaker = new Button
+            {
+                Text = "🧩  Root 1 profile ထုတ်",
+                Left = 170,
+                Top = 206,
+                Width = 180,
+                Height = 32,
+                FlatStyle = FlatStyle.Flat,
+                BackColor = dark ? Color.FromArgb(88, 60, 140) : Color.FromArgb(118, 88, 176),
+                ForeColor = Color.White,
+                Visible = hasGhost
+            };
+            profileMaker.FlatAppearance.BorderSize = 0;
+            profileMaker.FlatAppearance.MouseOverBackColor = dark ? Color.FromArgb(104, 72, 165) : Color.FromArgb(104, 78, 158);
+            profileMaker.Click += async (s3, e3) =>
+            {
+                profileMaker.Enabled = false;
+                try
+                {
+                    if (!await ShowGlk1ProfileMakerAsync(exploitsRoot, true, fp.Kernel)) return;
+
+                    try
+                    {
+                        string dir = Path.Combine(exploitsRoot, "profiles");
+                        profileCount = (Directory.Exists(dir) ? Directory.GetFiles(dir, "*.bin").Length : 0).ToString();
+                    }
+                    catch (Exception) { /* count only — the row refresh below is what matters */ }
+
+                    for (int i = 1; i < map.Count; i++)
+                    {
+                        if (map[i] == null || !IsGhostLockExploit(map[i])) continue;
+                        (string rowLabel, bool rowReady) = RowLabel(map[i], i);
+                        labels[i] = rowLabel;
+                        readyFlags[i] = rowReady;
+                        list.Items[i] = rowLabel;
+                    }
+                    list.Invalidate();
+                }
+                finally { profileMaker.Enabled = true; }
+            };
+
+            dlg.Controls.AddRange(new Control[] { title, hint, list, cancel, ok, profileMaker });
             dlg.AcceptButton = ok;
             dlg.CancelButton = cancel;
             if (dlg.ShowDialog(this) != DialogResult.OK) return (true, null);
