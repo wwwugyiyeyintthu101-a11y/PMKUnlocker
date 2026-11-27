@@ -401,7 +401,7 @@ public class LoginForm : Form
         heroTimer.Tick += (_, _) =>
         {
             heroTick++;
-            panelBlue.Invalidate(new Rectangle(120, 130, 210, 470));
+            panelBlue.Invalidate(new Rectangle(150, 120, 320, 500));
         };
         heroTimer.Start();
 
@@ -454,11 +454,11 @@ public class LoginForm : Form
         }
 
         // the card now fills the window: centre the form block inside it
-        foreach (Control child in panelBlue.Controls) { child.Top += 104; child.Left += 75; }
+        foreach (Control child in panelBlue.Controls) { child.Top += 104; child.Left += 120; }
         panelBlue.SendToBack();
 
         // the "forgot" link hugs the right edge of the field column
-        lnkForgot.Left = 225 + 75 + 300 - lnkForgot.PreferredWidth;
+        lnkForgot.Left = 225 + 120 + 300 - lnkForgot.PreferredWidth;
     }
 
     // ---------------- custom paint ----------------
@@ -531,7 +531,7 @@ public class LoginForm : Form
         using (var bg = new SolidBrush(Color.FromArgb(74, 90, 245)))
             g.FillRectangle(bg, panelBlue.ClientRectangle);
 
-        DrawCharacter(g, 235, 570);
+        DrawCharacter(g, 280, 570);
         DrawWindowButtons(g);
 
 
@@ -541,11 +541,13 @@ public class LoginForm : Form
     {
         g.SmoothingMode = SmoothingMode.AntiAlias;
         float t = heroTick;
-        int bob = (int)Math.Round(Math.Sin(t / 16.0) * 2.0);
+        int bob = (int)Math.Round(Math.Sin(t / 16.0) * 3.4);
         int gy = ground + bob;
-        float tilt = (float)(Math.Sin(t / 47.0) * 1.6);
-        cx += (int)Math.Round(Math.Sin(t / 74.0) * 2.0);
-        int lookX = (int)Math.Round(Math.Sin(t / 95.0) * 1.5);
+        float tilt = (float)(Math.Sin(t / 47.0) * 2.6);
+        cx += (int)Math.Round(Math.Sin(t / 74.0) * 2.6);
+        int lookX = (int)Math.Round(Math.Sin(t / 95.0) * 2.0);
+        bool wave = (heroTick % 400) < 84;
+        float waveAngle = (float)(Math.Sin(heroTick / 2.6) * 20.0);
 
         var ink = Color.FromArgb(31, 33, 42);
         var skin = Color.FromArgb(246, 201, 164);
@@ -633,8 +635,31 @@ public class LoginForm : Form
         }
 
         // sleeves in front, with a seam where they meet the body
-        DrawOutlinedLimb(g, new PointF(cx - 46, gy - 210), new PointF(cx - 50, gy - 168), 21f, shirt, shirtShade, ink);
-        DrawOutlinedLimb(g, new PointF(cx - 50, gy - 168), new PointF(cx - 32, gy - 148), 17f, shirt, shirtShade, ink);
+        if (!wave)
+        {
+            DrawOutlinedLimb(g, new PointF(cx - 46, gy - 210), new PointF(cx - 50, gy - 168), 21f, shirt, shirtShade, ink);
+            DrawOutlinedLimb(g, new PointF(cx - 50, gy - 168), new PointF(cx - 32, gy - 148), 17f, shirt, shirtShade, ink);
+        }
+        else
+        {
+            DrawOutlinedLimb(g, new PointF(cx - 46, gy - 210), new PointF(cx - 70, gy - 196), 21f, shirt, shirtShade, ink);
+            DrawOutlinedLimb(g, new PointF(cx - 70, gy - 196), new PointF(cx - 82, gy - 240), 17f, shirt, shirtShade, ink);
+            using (var cuff = new Pen(Color.FromArgb(150, 140, 156, 188), 2f))
+                g.DrawLine(cuff, cx - 88, gy - 238, cx - 76, gy - 234);
+            var ws = g.Save();
+            g.TranslateTransform(cx - 84, gy - 248);
+            g.RotateTransform(-waveAngle);
+            using (var wh = new SolidBrush(skin))
+                g.FillEllipse(wh, -9, -20, 18, 26);
+            using (var wp = new Pen(ink, 2.4f))
+            {
+                g.DrawEllipse(wp, -9, -20, 18, 26);
+                g.DrawLine(wp, -5, -16, -5, -6);
+                g.DrawLine(wp, 0, -17, 0, -5);
+                g.DrawLine(wp, 5, -16, 5, -7);
+            }
+            g.Restore(ws);
+        }
         DrawOutlinedLimb(g, new PointF(cx + 46, gy - 210), new PointF(cx + 50, gy - 168), 21f, shirt, shirtShade, ink);
         DrawOutlinedLimb(g, new PointF(cx + 50, gy - 168), new PointF(cx + 32, gy - 148), 17f, shirt, shirtShade, ink);
 
@@ -655,12 +680,12 @@ public class LoginForm : Form
         // hands resting in the pockets
         using (var hand = new SolidBrush(skin))
         {
-            g.FillEllipse(hand, cx - 33, gy - 149, 16, 14);
+            if (!wave) g.FillEllipse(hand, cx - 33, gy - 149, 16, 14);
             g.FillEllipse(hand, cx + 17, gy - 149, 16, 14);
         }
         using (var hp2 = new Pen(ink, 2.4f))
         {
-            g.DrawEllipse(hp2, cx - 33, gy - 149, 16, 14);
+            if (!wave) g.DrawEllipse(hp2, cx - 33, gy - 149, 16, 14);
             g.DrawEllipse(hp2, cx + 17, gy - 149, 16, 14);
         }
 
