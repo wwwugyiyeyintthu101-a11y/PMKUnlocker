@@ -544,13 +544,13 @@ public class LoginForm : Form
         int restCx = cx;
 
         // entrance: he runs in from off the left edge of the window
-        bool entrance = heroTick < 62;
-        float ek = Math.Clamp(heroTick / 58f, 0f, 1f);
+        bool entrance = heroTick < 118;
+        float ek = Math.Clamp(heroTick / 112f, 0f, 1f);
         float ee = 1f - (float)Math.Pow(1 - ek, 3);
-        float stepF = entrance ? (float)Math.Sin(heroTick / 1.9) : 0f;
+        float stepF = entrance ? (float)Math.Sin(heroTick / 3.4) : 0f;
         int swing = (int)Math.Round(stepF * 6f);
-        int liftL = (int)Math.Round(Math.Max(0f, stepF) * 36f);
-        int liftR = (int)Math.Round(Math.Max(0f, -stepF) * 36f);
+        int liftL = (int)Math.Round(Math.Max(0f, stepF) * 30f);
+        int liftR = (int)Math.Round(Math.Max(0f, -stepF) * 30f);
 
         int bob = entrance
             ? (int)Math.Round(-Math.Abs(stepF) * 8.0)
@@ -591,8 +591,8 @@ public class LoginForm : Form
         }
 
         // shoes
-        DrawCartoonShoe(g, cx - 48, gy - 30 - liftL, -4f, shoe, ink);
-        DrawCartoonShoe(g, cx + 2, gy - 28 - liftR, 4f, shoe, ink);
+        DrawCartoonShoe(g, cx - 52, gy - 30 - liftL, -4f, shoe, ink);
+        DrawCartoonShoe(g, cx + 4, gy - 28 - liftR, 4f, shoe, ink);
 
         // legs
         DrawOutlinedLimb(g, new PointF(cx - 12, gy - 150), new PointF(cx - 16, gy - 92 - liftL * 0.45f), 24f, pants, pantsShade, ink);
@@ -873,13 +873,23 @@ public class LoginForm : Form
         g.RotateTransform(angle);
         g.TranslateTransform(-(x + 27), -(y + 12));
 
-        var body = new Rectangle(x, y + 4, 54, 20);
+        var sole = new Rectangle(x, y + 15, 54, 11);
+        using (var s = new SolidBrush(Color.FromArgb(18, 20, 27)))
+            FillRounded(g, s, sole, 5);
+
+        var body = new Rectangle(x + 1, y + 2, 52, 19);
         using (var b = new SolidBrush(fill))
-            FillRounded(g, b, body, 10);
-        using (var p = new Pen(ink, 2.6f))
-            g.DrawPath(p, RoundedRect(body, 10));
-        using (var toe = new SolidBrush(Color.FromArgb(38, 255, 255, 255)))
-            g.FillEllipse(toe, x + 8, y + 8, 20, 5);
+            FillRounded(g, b, body, 9);
+        using (var p = new Pen(ink, 2.4f))
+            g.DrawPath(p, RoundedRect(body, 9));
+
+        using (var toe = new SolidBrush(Color.FromArgb(52, 255, 255, 255)))
+            g.FillEllipse(toe, x + 9, y + 6, 22, 6);
+        using (var seam = new Pen(Color.FromArgb(64, 78, 86, 106), 1.6f))
+        {
+            g.DrawLine(seam, x + 19, y + 5, x + 19, y + 15);
+            g.DrawLine(seam, x + 31, y + 5, x + 31, y + 15);
+        }
         g.Restore(state);
     }
 
