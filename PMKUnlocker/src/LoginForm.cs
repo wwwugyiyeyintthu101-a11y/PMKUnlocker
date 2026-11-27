@@ -401,7 +401,7 @@ public class LoginForm : Form
         heroTimer.Tick += (_, _) =>
         {
             heroTick++;
-            panelBlue.Invalidate(new Rectangle(150, 120, 320, 500));
+            panelBlue.Invalidate(new Rectangle(0, 110, 430, 510));
         };
         heroTimer.Start();
 
@@ -531,7 +531,7 @@ public class LoginForm : Form
         using (var bg = new SolidBrush(Color.FromArgb(74, 90, 245)))
             g.FillRectangle(bg, panelBlue.ClientRectangle);
 
-        DrawCharacter(g, 280, 570);
+        DrawCharacter(g, 244, 570);
         DrawWindowButtons(g);
 
 
@@ -541,12 +541,26 @@ public class LoginForm : Form
     {
         g.SmoothingMode = SmoothingMode.AntiAlias;
         float t = heroTick;
-        int bob = (int)Math.Round(Math.Sin(t / 16.0) * 3.4);
+        int restCx = cx;
+
+        // entrance: he runs in from off the left edge of the window
+        bool entrance = heroTick < 62;
+        float ek = Math.Clamp(heroTick / 58f, 0f, 1f);
+        float ee = 1f - (float)Math.Pow(1 - ek, 3);
+        float stepF = entrance ? (float)Math.Sin(heroTick / 1.9) : 0f;
+        int swing = (int)Math.Round(stepF * 6f);
+        int liftL = (int)Math.Round(Math.Max(0f, stepF) * 36f);
+        int liftR = (int)Math.Round(Math.Max(0f, -stepF) * 36f);
+
+        int bob = entrance
+            ? (int)Math.Round(-Math.Abs(stepF) * 8.0)
+            : (int)Math.Round(Math.Sin(t / 16.0) * 3.4);
         int gy = ground + bob;
-        float tilt = (float)(Math.Sin(t / 47.0) * 2.6);
-        cx += (int)Math.Round(Math.Sin(t / 74.0) * 2.6);
+        float tilt = entrance ? 10f : (float)(Math.Sin(t / 47.0) * 2.6);
+        if (entrance) cx = (int)Math.Round(-130 + (restCx + 130) * ee);
+        else cx += (int)Math.Round(Math.Sin(t / 74.0) * 2.6);
         int lookX = (int)Math.Round(Math.Sin(t / 95.0) * 2.0);
-        bool wave = (heroTick % 400) < 84;
+        bool wave = heroTick > 130 && (heroTick % 400) < 84;
         float waveAngle = (float)(Math.Sin(heroTick / 2.6) * 20.0);
 
         var ink = Color.FromArgb(31, 33, 42);
@@ -565,15 +579,26 @@ public class LoginForm : Form
         using (var sh = new SolidBrush(Color.FromArgb(16, 10, 14, 44)))
             g.FillEllipse(sh, cx - 72 + bob, gy - 6, 144, 12);
 
+        // dust kicked up by the entrance run
+        if (entrance)
+        {
+            int puff = (int)(64 * (1f - ee));
+            for (int i = 0; i < 3; i++)
+            {
+                using (var dust = new SolidBrush(Color.FromArgb(Math.Max(0, puff - i * 10), 226, 232, 252)))
+                    g.FillEllipse(dust, cx - 74 - i * 20, gy - 12 - i * 5, 20 + i * 10, 12 + i * 4);
+            }
+        }
+
         // shoes
-        DrawCartoonShoe(g, cx - 48, gy - 30, -4f, shoe, ink);
-        DrawCartoonShoe(g, cx + 2, gy - 28, 4f, shoe, ink);
+        DrawCartoonShoe(g, cx - 48, gy - 30 - liftL, -4f, shoe, ink);
+        DrawCartoonShoe(g, cx + 2, gy - 28 - liftR, 4f, shoe, ink);
 
         // legs
-        DrawOutlinedLimb(g, new PointF(cx - 12, gy - 150), new PointF(cx - 16, gy - 92), 24f, pants, pantsShade, ink);
-        DrawOutlinedLimb(g, new PointF(cx - 16, gy - 92), new PointF(cx - 21, gy - 38), 17f, pants, pantsShade, ink);
-        DrawOutlinedLimb(g, new PointF(cx + 12, gy - 150), new PointF(cx + 16, gy - 92), 24f, pants, pantsShade, ink);
-        DrawOutlinedLimb(g, new PointF(cx + 16, gy - 92), new PointF(cx + 21, gy - 38), 17f, pants, pantsShade, ink);
+        DrawOutlinedLimb(g, new PointF(cx - 12, gy - 150), new PointF(cx - 16, gy - 92 - liftL * 0.45f), 24f, pants, pantsShade, ink);
+        DrawOutlinedLimb(g, new PointF(cx - 16, gy - 92 - liftL * 0.45f), new PointF(cx - 21, gy - 38 - liftL), 17f, pants, pantsShade, ink);
+        DrawOutlinedLimb(g, new PointF(cx + 12, gy - 150), new PointF(cx + 16, gy - 92 - liftR * 0.45f), 24f, pants, pantsShade, ink);
+        DrawOutlinedLimb(g, new PointF(cx + 16, gy - 92 - liftR * 0.45f), new PointF(cx + 21, gy - 38 - liftR), 17f, pants, pantsShade, ink);
         using (var crease = new Pen(Color.FromArgb(90, 120, 126, 152), 1.8f))
         {
             g.DrawLine(crease, cx - 20, gy - 124, cx - 23, gy - 96);
@@ -635,7 +660,14 @@ public class LoginForm : Form
         }
 
         // sleeves in front, with a seam where they meet the body
-        if (!wave)
+        if (entrance)
+        {
+            DrawOutlinedLimb(g, new PointF(cx - 46, gy - 210), new PointF(cx - 62, gy - 190 + liftL * 0.30f), 21f, shirt, shirtShade, ink);
+            DrawOutlinedLimb(g, new PointF(cx - 62, gy - 190 + liftL * 0.30f), new PointF(cx - 44, gy - 182 + liftL * 0.62f), 17f, shirt, shirtShade, ink);
+            DrawOutlinedLimb(g, new PointF(cx + 46, gy - 210), new PointF(cx + 62, gy - 190 + liftR * 0.30f), 21f, shirt, shirtShade, ink);
+            DrawOutlinedLimb(g, new PointF(cx + 62, gy - 190 + liftR * 0.30f), new PointF(cx + 44, gy - 182 + liftR * 0.62f), 17f, shirt, shirtShade, ink);
+        }
+        else if (!wave)
         {
             DrawOutlinedLimb(g, new PointF(cx - 46, gy - 210), new PointF(cx - 50, gy - 168), 21f, shirt, shirtShade, ink);
             DrawOutlinedLimb(g, new PointF(cx - 50, gy - 168), new PointF(cx - 32, gy - 148), 17f, shirt, shirtShade, ink);
@@ -660,8 +692,11 @@ public class LoginForm : Form
             }
             g.Restore(ws);
         }
-        DrawOutlinedLimb(g, new PointF(cx + 46, gy - 210), new PointF(cx + 50, gy - 168), 21f, shirt, shirtShade, ink);
-        DrawOutlinedLimb(g, new PointF(cx + 50, gy - 168), new PointF(cx + 32, gy - 148), 17f, shirt, shirtShade, ink);
+        if (!entrance)
+        {
+            DrawOutlinedLimb(g, new PointF(cx + 46, gy - 210), new PointF(cx + 50 - swing * 0.4f, gy - 168), 21f, shirt, shirtShade, ink);
+            DrawOutlinedLimb(g, new PointF(cx + 50 - swing * 0.4f, gy - 168), new PointF(cx + 32 - swing * 0.5f, gy - 148), 17f, shirt, shirtShade, ink);
+        }
 
         // collar
         using (var collar = new SolidBrush(shirt))
@@ -678,15 +713,31 @@ public class LoginForm : Form
         }
 
         // hands resting in the pockets
-        using (var hand = new SolidBrush(skin))
+        if (entrance)
         {
-            if (!wave) g.FillEllipse(hand, cx - 33, gy - 149, 16, 14);
-            g.FillEllipse(hand, cx + 17, gy - 149, 16, 14);
+            using (var hand = new SolidBrush(skin))
+            {
+                g.FillEllipse(hand, cx - 52, gy - 190 + liftL * 0.62f, 17, 16);
+                g.FillEllipse(hand, cx + 35, gy - 190 + liftR * 0.62f, 17, 16);
+            }
+            using (var hp3 = new Pen(ink, 2.4f))
+            {
+                g.DrawEllipse(hp3, cx - 52, gy - 190 + liftL * 0.62f, 17, 16);
+                g.DrawEllipse(hp3, cx + 35, gy - 190 + liftR * 0.62f, 17, 16);
+            }
         }
-        using (var hp2 = new Pen(ink, 2.4f))
+        else
         {
-            if (!wave) g.DrawEllipse(hp2, cx - 33, gy - 149, 16, 14);
-            g.DrawEllipse(hp2, cx + 17, gy - 149, 16, 14);
+            using (var hand = new SolidBrush(skin))
+            {
+                if (!wave) g.FillEllipse(hand, cx - 33, gy - 149, 16, 14);
+                g.FillEllipse(hand, cx + 17, gy - 149, 16, 14);
+            }
+            using (var hp2 = new Pen(ink, 2.4f))
+            {
+                if (!wave) g.DrawEllipse(hp2, cx - 33, gy - 149, 16, 14);
+                g.DrawEllipse(hp2, cx + 17, gy - 149, 16, 14);
+            }
         }
 
         // neck
