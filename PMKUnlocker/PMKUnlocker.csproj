@@ -63,6 +63,7 @@
        loose file, so the package inventory stays unchanged. -->
   <ItemGroup>
     <EmbeddedResource Include="assets\FredokaOne-Regular.ttf" />
+    <EmbeddedResource Include="assets\host.png" />
   </ItemGroup>
 
   <ItemGroup>
