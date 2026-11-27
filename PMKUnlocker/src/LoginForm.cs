@@ -220,7 +220,7 @@ public class LoginForm : Form
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.CenterScreen;
         ClientSize = new Size(780, 648);
-        BackColor = Color.FromArgb(5, 5, 8);
+        BackColor = Color.FromArgb(74, 90, 245);
         DoubleBuffered = true;
         KeyPreview = true;
         Text = "PMK Mobile Tool";
@@ -231,20 +231,25 @@ public class LoginForm : Form
         MouseClick += ChromeMouseClick;
         MouseLeave += (_, _) =>
         {
-            if (titleHover != 0) { titleHover = 0; Invalidate(new Rectangle(Width - 100, 0, 100, 52)); }
+            if (titleHover != 0) { titleHover = 0; InvalidateChromeButtons(); }
         };
 
         // ---------- blue card: character + form ----------
         panelBlue = new Panel
         {
-            Location = new Point(30, 104),
-            Size = new Size(720, 476),
+            Location = new Point(0, 0),
+            Size = new Size(780, 648),
             BackColor = Color.FromArgb(74, 90, 245)
         };
         SetDoubleBuffered(panelBlue);
-        panelBlue.Region = Region.FromHrgn(CreateRoundRectRgn(0, 0, 721, 477, 44, 44));
         panelBlue.Paint += (_, e) => PaintBlueCard(e.Graphics);
         panelBlue.MouseDown += ChromeMouseDown;
+        panelBlue.MouseMove += ChromeMouseMove;
+        panelBlue.MouseClick += ChromeMouseClick;
+        panelBlue.MouseLeave += (_, _) =>
+        {
+            if (titleHover != 0) { titleHover = 0; InvalidateChromeButtons(); }
+        };
         Controls.Add(panelBlue);
 
         lblHead = new Label
@@ -374,7 +379,7 @@ public class LoginForm : Form
         lblStatus = new Label
         {
             Text = "License sign-in — admin creates accounts",
-            Bounds = new Rectangle(60, 588, 540, 22),
+            Bounds = new Rectangle(30, 588, 720, 22),
             Font = FSub3,
             ForeColor = Color.FromArgb(134, 239, 172),
             BackColor = Color.Transparent,
@@ -385,7 +390,7 @@ public class LoginForm : Form
 
         updBar = new ProgressBar
         {
-            Bounds = new Rectangle(612, 593, 108, 10),
+            Bounds = new Rectangle(690, 590, 70, 10),
             Visible = false,
             Style = ProgressBarStyle.Continuous
         };
@@ -438,8 +443,12 @@ public class LoginForm : Form
             txtEmail.SelectionLength = 0;
         }
 
+        // the card now fills the window: centre the form block inside it
+        foreach (Control child in panelBlue.Controls) { child.Top += 104; child.Left += 75; }
+        panelBlue.SendToBack();
+
         // the "forgot" link hugs the right edge of the field column
-        lnkForgot.Left = 225 + 300 - lnkForgot.PreferredWidth;
+        lnkForgot.Left = 225 + 75 + 300 - lnkForgot.PreferredWidth;
     }
 
     // ---------------- custom paint ----------------
@@ -447,16 +456,15 @@ public class LoginForm : Form
     private void PaintChrome(Graphics g)
     {
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        using (var bg = new SolidBrush(Color.FromArgb(5, 5, 8)))
+        using (var bg = new SolidBrush(Color.FromArgb(74, 90, 245)))
             g.FillRectangle(bg, ClientRectangle);
+    }
 
-        DrawOutlinedText(g, "PMK Login Form", FTitleBig, Width / 2f, 6f,
-            Color.FromArgb(255, 235, 138), Color.FromArgb(255, 190, 40),
-            Color.FromArgb(255, 250, 238), 4.5f,
-            Color.FromArgb(249, 115, 22), 8.5f,
-            Color.FromArgb(120, 40, 8), new PointF(4, 5));
-
-        DrawWindowButtons(g);
+    private void InvalidateChromeButtons()
+    {
+        var r = new Rectangle(Width - 100, 0, 100, 52);
+        Invalidate(r);
+        panelBlue.Invalidate(r);
     }
 
     private void DrawWindowButtons(Graphics g)
@@ -495,7 +503,7 @@ public class LoginForm : Form
         if (h != titleHover)
         {
             titleHover = h;
-            Invalidate(new Rectangle(Width - 100, 0, 100, 52));
+            InvalidateChromeButtons();
         }
     }
 
@@ -512,13 +520,11 @@ public class LoginForm : Form
         g.SmoothingMode = SmoothingMode.AntiAlias;
         using (var bg = new SolidBrush(Color.FromArgb(74, 90, 245)))
             g.FillRectangle(bg, panelBlue.ClientRectangle);
-        DrawCharacter(g, 160, 466);
 
-        // the small step pill under the button, straight from the reference
-        using (var white = new SolidBrush(Color.White))
-            FillRounded(g, white, new Rectangle(425, 354, 100, 12), 6);
-        using (var blue = new SolidBrush(Color.FromArgb(74, 90, 245)))
-            FillRounded(g, blue, new Rectangle(428, 357, 30, 6), 3);
+        DrawCharacter(g, 235, 570);
+        DrawWindowButtons(g);
+
+
     }
 
     private static Image HostPhoto()
@@ -550,10 +556,10 @@ public class LoginForm : Form
         int left = cx - w / 2;
         int top = ground - h;
 
-        using (var far = new SolidBrush(Color.FromArgb(26, 8, 12, 42)))
-            g.FillEllipse(far, left - 16, ground - 14, w + 32, 24);
-        using (var near = new SolidBrush(Color.FromArgb(56, 8, 12, 42)))
-            g.FillEllipse(near, left - 2, ground - 10, w + 4, 16);
+        using (var far = new SolidBrush(Color.FromArgb(10, 8, 12, 42)))
+            g.FillEllipse(far, left - 14, ground - 10, w + 28, 16);
+        using (var near = new SolidBrush(Color.FromArgb(24, 8, 12, 42)))
+            g.FillEllipse(near, left - 2, ground - 7, w + 4, 10);
 
         var interp = g.InterpolationMode;
         var offset = g.PixelOffsetMode;
