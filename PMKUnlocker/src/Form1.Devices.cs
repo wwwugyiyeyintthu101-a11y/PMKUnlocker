@@ -99,14 +99,8 @@ namespace PMKUnlocker
             await CheckAllDevicesAsync(true);
         }
 
-        // PC ဘက်က ပုံမှန် တွေ့ရတဲ့ non-phone USB device တွေ — generic fallback မှာ ဖုန်းလို့ မမှားစေရ
-        private static readonly string[] NonPhoneVids = { "8087", "1D6B", "2109", "0451", "05E3", "0424", "174C", "152D" };
-
-        private static bool IsKnownNonPhoneVid(string vid)
-        {
-            foreach (string v in NonPhoneVids) if (vid == v) return true;
-            return false;
-        }
+        // generic fallback က ဖုန်းလို့ သိရတဲ့ device ကိုပဲ ပြတယ် — GenericUsbWatcher.IsPhoneLike ထဲမှာ
+        // whitelist (VID + နာမည် keyword) — mouse/keyboard/hub မျိုး ဖုန်းလို့ မမှားစေရ
 
         // MediaTek USB mode (BROM / PreLoader / DA) + driver service + COM port — Windows PnP API ကနေ ဖတ်တယ်။
         // ဖုန်းက BROM (0e8d:0003) မှာ ရှိ/မရှိ ကို user က ဒီနေရာကနေ စစ်နိုင်တယ် — မှားနေရင်
@@ -1686,7 +1680,7 @@ namespace PMKUnlocker
                     // VID/PID + driver service နဲ့ ချက်ချင်း ပြ (MTP / charging-only / unknown driver အားလုံး)။
                     // PowerShell spawn မလုပ်တော့ဘူး — WMI one-shot ~100-300ms ပဲ ကြာတယ်။
                     var anyUsb = GenericUsbWatcher.Snapshot()
-                        .Where(u => !IsKnownNonPhoneVid(u.Vid))
+                        .Where(GenericUsbWatcher.IsPhoneLike)
                         .ToList();
                     if (anyUsb.Count > 0)
                     {

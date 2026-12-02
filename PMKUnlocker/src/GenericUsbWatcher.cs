@@ -34,6 +34,43 @@ namespace PMKUnlocker
             }
         }
 
+        // ဖုန်းလို့ သိရဖို့ — VID whitelist (brand အများစု) + နာမည် keyword
+        private static readonly string[] PhoneVids =
+        {
+            "18D1", // Google / ADB interface default
+            "2717", // Xiaomi / Redmi / POCO
+            "04E8", // Samsung
+            "0E8D", // MediaTek (BROM / Preloader / VCOM)
+            "12D1", // Huawei
+            "1782", // Spreadtrum / UniSoc
+            "19D2", // ZTE
+            "22D9", // OPPO
+            "2A70", "2A45", // OnePlus
+            "05C6", // Qualcomm (EDL / diag)
+            "0BB4", // HTC
+            "0FCE", // Sony
+            "1004", // LG
+            "22B8", // Motorola
+            "1BBB", // TCL / Alcatel
+            "201E", // Haier
+            "2ADB", // Google ADB alt
+            "0489", // Foxconn (phone radio)
+            "0414"  // Sharp
+        };
+
+        private static readonly string[] PhoneNameKeys =
+            { "android", "adb", "mi assistant", "sideload", "preloader", "brom", "fastboot", "mtp", "portable", "diag", "qusb", "qdloader", "edl", "vcom", "bootloader" };
+
+        /// <summary>ဖုန်းနဲ့ ကိုက်နိုင်တဲ့ device လား — ဖုန်း VID (သို့) နာမည် keyword။ mouse/keyboard/hub မပါ။</summary>
+        public static bool IsPhoneLike(UsbHit u)
+        {
+            if (u == null) return false;
+            foreach (string v in PhoneVids) if (u.Vid == v) return true;
+            string hay = (u.Name ?? "").ToLowerInvariant();
+            foreach (string k in PhoneNameKeys) if (hay.Contains(k)) return true;
+            return false;
+        }
+
         /// <summary>Present USB device nodes (VID/PID known) — WMI one-shot, fast. Last error for diagnostics.</summary>
         public static string LastError = "";
 
