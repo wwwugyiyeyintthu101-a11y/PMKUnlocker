@@ -1097,7 +1097,7 @@ namespace PMKUnlocker
             string rbErr = "";
             await Task.Run(() =>
             {
-                try { MiAssistantClient.RunCommand("reboot:", m => BeginInvoke(new Action(() => Log(m, Color.Gray)))); }
+                try { MiAssistantClient.RunCommand(MiAssistantClient.RebootService, m => BeginInvoke(new Action(() => Log(m, Color.Gray)))); }
                 catch (Exception ex) { rbErr = ex.Message; }
             });
             if (rbErr.Length == 0) Log("[OK] reboot ပို့ပြီး။", Color.LightGreen);
@@ -1157,7 +1157,7 @@ namespace PMKUnlocker
         string error = "";
         await Task.Run(() =>
         {
-            try { MiAssistantClient.RunCommand("reboot:", m => BeginInvoke(new Action(() => Log(m, Color.Gray)))); }
+            try { MiAssistantClient.RunCommand(MiAssistantClient.RebootService, m => BeginInvoke(new Action(() => Log(m, Color.Gray)))); }
             catch (Exception ex) { error = ex.Message; }
         });
         if (error.Length == 0) Log("[OK] reboot ပို့ပြီး။", Color.LightGreen);

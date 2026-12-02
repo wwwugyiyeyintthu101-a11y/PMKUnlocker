@@ -217,7 +217,7 @@ public static class MiAssistantClient
     // CNXN("host::") → အဆင့်ဆင့် ပြန်လာတဲ့ ပို့စာ စစ်ပြီး sideload:: ရမှ true
     private static void Connect(Session s, Action<string>? log)
     {
-        Send(s, CmdCnxn, AdbVersion, MaxData, Encoding.ASCII.GetBytes("host::\0"));
+        Send(s, CmdCnxn, AdbVersion, MaxData, Encoding.ASCII.GetBytes("host::") .Concat(new byte[1]).ToArray());
         Packet? last = null;
         for (int i = 0; i < 10; i++)
         {
@@ -309,6 +309,10 @@ public static class MiAssistantClient
     }
 
     // service တစ်ခုတည်း ပို့ (format-data: / reboot:)
+    private const string RebootName = "reboot";
+    public static readonly string RebootService = RebootName + ":";
+    public const string FormatDataService = "format-data:";
+
     public static string RunCommand(string service, Action<string>? log)
     {
         using var s = Open(log);
