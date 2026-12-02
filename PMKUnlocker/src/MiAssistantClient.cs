@@ -60,7 +60,38 @@ public static class MiAssistantClient
     public static bool IsSideloadInterface(UsbInterfaceInfo iface)
     {
         var d = iface.Descriptor;
-        return (byte)d.Class == SideloadClass && (byte)d.SubClass == SideloadSubClass && (byte)d.Protocol == SideloadProtocol;
+        if ((byte)d.Class != SideloadClass || (byte)d.SubClass != SideloadSubClass) return false;
+        // အများအားဖြင့် protocol 0x01 (ADB) ပါ။ တချို့ ROM က 0x00 နဲ့ ထုတ်လို့ နှစ်မျိုးလုံး လက်ခံတယ်။
+        return (byte)d.Protocol == SideloadProtocol || (byte)d.Protocol == 0x00;
+    }
+
+    // ---- diagnostics ----
+    // libusb/WinUSB driver နဲ့ မချိတ်ထားရင် AllDevices မှာ မပေါ်ဘူး။ Windows PnP ကနေ Xiaomi/Android
+    // device တွေကို ရှာပြီး log မှာ ပြ — ဖုန်းကို USB က မြင်နေရဲ့လား ဆိုတာ ချက်ချင်း သိနိုင်ဖို့။
+    public static List<string> UsbCandidates()
+    {
+        var found = new List<string>();
+        try
+        {
+            using var searcher = new System.Management.ManagementObjectSearcher(
+                "SELECT DeviceID, Name, Service FROM Win32_PnPEntity WHERE DeviceID LIKE 'USB%'");
+            using var rows = searcher.Get();
+            foreach (System.Management.ManagementBaseObject mo in rows)
+            {
+                string id = Convert.ToString(mo["DeviceID"]) ?? "";
+                string name = Convert.ToString(mo["Name"]) ?? "";
+                bool xiaomi = id.IndexOf("VID_2717", StringComparison.OrdinalIgnoreCase) >= 0;
+                bool google = id.IndexOf("VID_18D1", StringComparison.OrdinalIgnoreCase) >= 0;
+                bool named = name.IndexOf("Mi Assistant", StringComparison.OrdinalIgnoreCase) >= 0
+                          || name.IndexOf("Android", StringComparison.OrdinalIgnoreCase) >= 0;
+                if (!xiaomi && !google && !named) continue;
+                string service = Convert.ToString(mo["Service"]) ?? "";
+                found.Add(id + "  [" + name + (service.Length > 0 ? ", svc=" + service : "") + "]");
+                if (found.Count >= 8) break;
+            }
+        }
+        catch { /* WMI မရရင် diagnostic မပြ — အလုပ်ကို မထိခိုက်စေရ */ }
+        return found;
     }
 
     public static string? FindSideloadDevice(out int vid, out int pid)

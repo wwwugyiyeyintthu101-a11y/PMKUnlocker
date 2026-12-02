@@ -1041,6 +1041,22 @@ namespace PMKUnlocker
         {
             SetProgress(0, "No Mi Assistant device", "0 MB/s");
             Log("[!] Mi Assistant (sideload) USB device မတွေ့ပါ။", Color.OrangeRed);
+            // libusb က မမြင်ရင် Windows PnP ကနေ Xiaomi/Android device တွေ ရှိမရှိ စစ်ပြ —
+            // ဖုန်းကို မြင်နေရဲ့လား၊ driver bind ဖြစ်ထားလား ဆိုတာ အသုံးပြုသူ ချက်ချင်း သိနိုင်ဖို့။
+            var cands = await Task.Run(() => MiAssistantClient.UsbCandidates());
+            if (cands.Count == 0)
+                Log("[i] USB မှာ Xiaomi / Android device လုံးဝ မမြင်ရပါ — ကြိုး၊ USB port လဲပြီး ပြန်စမ်းပါ။", Color.Gray);
+            else
+            {
+                Log("[i] USB မှာ မြင်နေတဲ့ device (libusb မပေါ်တာ ဒီစာရင်းနဲ့ စစ်ပါ) —", Color.Gray);
+                foreach (var c in cands) Log("     " + c, Color.Gray);
+            }
+            string usbList = cands.Count == 0
+                ? Environment.NewLine + Environment.NewLine + "USB မှာ Xiaomi/Android device လုံးဝ မမြင်ရပါ။"
+                : Environment.NewLine + Environment.NewLine + "USB မှာ မြင်နေတဲ့ device:" + Environment.NewLine +
+                  string.Join(Environment.NewLine, cands) + Environment.NewLine + Environment.NewLine +
+                  "'Android Composite ADB Interface' လို့ ပေါ်နေရင် ဖုန်းက Android normal mode ပါ —" + Environment.NewLine +
+                  "Sideload mode ကို ပြောင်းပြီး ပြန်စမ်းပါ။";
             ConfirmDialog.Show(
                 "Mi Assistant ဖုန်း မတွေ့ပါ" + Environment.NewLine + Environment.NewLine +
                 "ဖုန်းကို Sideload mode ထဲ ထည့်ပါ :" + Environment.NewLine +
@@ -1048,7 +1064,7 @@ namespace PMKUnlocker
                 "• Mi Recovery မှာ 'Connect with MiAssistant' ကို ရွေး" + Environment.NewLine +
                 "• USB ချိတ်ပြီး Mi Assistant စာမျက်နှာ ပေါ်မှာ ထားပါ" + Environment.NewLine + Environment.NewLine +
                 "MiAssistantTool စတဲ့ တခြား tool ဖွင့်ထားရင် ပိတ်ပါ (USB တစ်ချိန်တည်း မရ)။" + Environment.NewLine +
-                "MiAssistant driver မရှိရင် Device Manager မှာ အရင်တင်ပါ။",
+                "MiAssistant driver မရှိရင် Device Manager မှာ အရင်တင်ပါ။" + usbList,
                 "Xiaomi Sideload Info", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
