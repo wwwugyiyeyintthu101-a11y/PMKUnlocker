@@ -7,6 +7,7 @@ using System.Threading;
 using LibUsbDotNet;
 using LibUsbDotNet.Info;
 using LibUsbDotNet.Main;
+using LibUsbDotNet.WinUsb;
 
 namespace PMKUnlocker
 {
@@ -94,24 +95,57 @@ public static class MiAssistantClient
         return found;
     }
 
+    // WinUSB (Zadig / Google ADB / MiAssistant driver) နဲ့ bind ထားတဲ့ device ရဲ့ symbolic path
+    private static string? _winUsbPath;
+
     public static string? FindSideloadDevice(out int vid, out int pid)
     {
-        vid = 0; pid = 0;
+        vid = 0; pid = 0; _winUsbPath = null;
+        // 1) libusb0 / libusbK — interface descriptor ကို တိုက်ရိုက် စစ်တယ်
         try
         {
             foreach (UsbRegistry reg in UsbDevice.AllDevices)
             {
-                if (reg.Device == null) continue;
-                foreach (var cfg in reg.Device.Configs)
-                {
-                    if (!cfg.InterfaceInfoList.Any(IsSideloadInterface)) continue;
-                    vid = reg.Vid; pid = reg.Pid;
-                    string nm = reg.Name ?? "";
-                    return $"{reg.Vid:X4}:{reg.Pid:X4}" + (string.IsNullOrWhiteSpace(nm) ? " Mi Assistant" : " " + nm);
-                }
+                UsbDevice? probe = reg.Device;
+                if (probe == null) continue;
+                bool hit;
+                try { hit = probe.Configs.Any(c => c.InterfaceInfoList.Any(IsSideloadInterface)); }
+                catch { hit = false; }
+                try { probe.Close(); } catch { }
+                if (!hit) continue;
+                vid = reg.Vid; pid = reg.Pid;
+                string nm = reg.Name ?? "";
+                return $"{reg.Vid:X4}:{reg.Pid:X4}" + (string.IsNullOrWhiteSpace(nm) ? " Mi Assistant" : " " + nm);
             }
         }
         catch { /* driver/libusb missing */ }
+
+        // 2) WinUSB — Xiaomi/Android ရဲ့ ADB interface တွေ အားလုံးနီးပါး ဒီမှာ bind ဖြစ်နေတယ်။
+        //    (AllDevices မှာ မပေါ်လို့ Mi Assistant device ကို လွတ်သွားတာ ဒီအဆင့်က ဖမ်းတယ်)
+        try
+        {
+            WinUsbRegistry? best = null;
+            foreach (WinUsbRegistry reg in UsbDevice.AllWinUsbDevices)
+            {
+                string nm = reg.Name ?? "";
+                bool xiaomi = reg.Vid == 0x2717;
+                bool google = reg.Vid == 0x18D1;
+                bool named = nm.IndexOf("Mi Assistant", StringComparison.OrdinalIgnoreCase) >= 0
+                          || nm.IndexOf("ADB", StringComparison.OrdinalIgnoreCase) >= 0
+                          || nm.IndexOf("Android", StringComparison.OrdinalIgnoreCase) >= 0;
+                if (!xiaomi && !google && !named) continue;
+                if (best == null) best = reg;
+                if (nm.IndexOf("Mi Assistant", StringComparison.OrdinalIgnoreCase) >= 0) { best = reg; break; }
+            }
+            if (best != null)
+            {
+                vid = best.Vid; pid = best.Pid; _winUsbPath = best.DevicePath;
+                string nm = best.Name ?? "";
+                return $"{vid:X4}:{pid:X4}" + (string.IsNullOrWhiteSpace(nm) ? " WinUSB" : " " + nm);
+            }
+        }
+        catch { /* WinUSB enumeration မရရင် ကျော် */ }
+
         return null;
     }
 
@@ -119,13 +153,66 @@ public static class MiAssistantClient
 
     // ---- low level USB ----
 
+    // WinUSB နဲ့ bind ထားတဲ့ interface ကို ဖွင့်တယ် — reg.Device က handle ကို တိုက်ရိုက် ပေးတယ်။
+    // libusb0 ကို အရင်စမ်းရင် WinUSB handle ကို ကိုင်ထားပြီး နောက်ဖွင့်တာ မရတာမို့ WinUSB ကို အရင်လုပ်တယ်။
+    private static UsbDevice? TryOpen(int vid, int pid, Action<string>? log = null)
+    {
+        try
+        {
+            foreach (WinUsbRegistry reg in UsbDevice.AllWinUsbDevices)
+            {
+                if (reg.Vid != vid || reg.Pid != pid) continue;
+                var d = reg.Device;
+                if (d != null) return d;
+            }
+        }
+        catch (Exception ex) { log?.Invoke("  · winusb registry: " + ex.Message); }
+
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(_winUsbPath) && WinUsbDevice.Open(_winUsbPath, out WinUsbDevice wdev) && wdev != null)
+                return wdev;
+        }
+        catch (Exception ex) { log?.Invoke("  · winusb path: " + ex.Message); }
+
+        try
+        {
+            var d = UsbDevice.OpenUsbDevice(new UsbDeviceFinder(vid, pid));
+            if (d != null) return d;
+        }
+        catch (Exception ex) { log?.Invoke("  · libusb open: " + ex.Message); }
+
+        return null;
+    }
+
+    private static void StopAdbServer()
+    {
+        try
+        {
+            string adb = System.IO.Path.Combine(AppContext.BaseDirectory, "adb.exe");
+            if (!System.IO.File.Exists(adb)) return;
+            var psi = new System.Diagnostics.ProcessStartInfo(adb, "kill-server")
+            { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
+            using var proc = System.Diagnostics.Process.Start(psi);
+            if (proc != null) proc.WaitForExit(2500);
+        }
+        catch { /* adb မရှိရင် ကျော် */ }
+    }
+
     private static Session Open(Action<string>? log)
     {
         string? found = FindSideloadDevice(out int vid, out int pid);
         if (found == null) throw new InvalidOperationException("Mi Assistant (sideload) USB device မတွေ့ပါ။");
         log?.Invoke(" • Device : " + found);
 
-        UsbDevice? dev = UsbDevice.OpenUsbDevice(new UsbDeviceFinder(vid, pid));
+        UsbDevice? dev = TryOpen(vid, pid, log);
+        if (dev == null)
+        {
+            // adb server က ADB interface ကို ကိုင်ထားရင် WinUSB open မရ — ခဏပိတ်ပြီး ပြန်စမ်းတယ်
+            log?.Invoke("[i] USB ကို adb server ကိုင်ထားနိုင် — ခဏပိတ်ပြီး ပြန်စမ်းမယ်။");
+            StopAdbServer();
+            dev = TryOpen(vid, pid, log);
+        }
         if (dev == null) throw new InvalidOperationException("USB open မရပါ — Mi Assistant tool / driver ကို ပိတ်ပြီး ပြန်စမ်းပါ။");
         var session = new Session { Device = dev };
         try
