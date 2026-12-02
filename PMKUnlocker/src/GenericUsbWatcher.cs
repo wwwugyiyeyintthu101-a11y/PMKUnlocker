@@ -34,14 +34,18 @@ namespace PMKUnlocker
             }
         }
 
-        /// <summary>Present USB device nodes (VID/PID known) — WMI one-shot, fast.</summary>
+        /// <summary>Present USB device nodes (VID/PID known) — WMI one-shot, fast. Last error for diagnostics.</summary>
+        public static string LastError = "";
+
         public static List<UsbHit> Snapshot()
         {
             var hits = new List<UsbHit>();
             try
             {
+                // WQL LIKE မှာ '\' က escape char — 'USB\%' ဆို literal '%' ကို ရှာတာမို့ ဘယ် device မှ မကိုက်။
+                // ရိုးရိုး 'USB%' နဲ့ ယူပြီး code ထဲမှာ VID/PID regex နဲ့ တိုက်စစ်တယ်။
                 using var searcher = new System.Management.ManagementObjectSearcher(
-                    "SELECT DeviceID, Name, Service FROM Win32_PnPEntity WHERE DeviceID LIKE 'USB\\%'");
+                    "SELECT DeviceID, Name, Service FROM Win32_PnPEntity WHERE DeviceID LIKE 'USB%'");
                 foreach (var mo in searcher.Get())
                 {
                     string id = (Convert.ToString(mo["DeviceID"]) ?? "").Trim();
@@ -60,7 +64,11 @@ namespace PMKUnlocker
                     });
                 }
             }
-            catch { /* WMI မရရင် ဗလာပြန် — caller က မူလ logic နဲ့ ဆက် */ }
+            catch (Exception ex)
+            {
+                LastError = (ex.InnerException ?? ex).Message;
+                /* WMI မရရင် ဗလာပြန် — caller က မူလ logic နဲ့ ဆက် */
+            }
             return hits;
         }
     }
