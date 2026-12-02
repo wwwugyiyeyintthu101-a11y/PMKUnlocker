@@ -99,6 +99,8 @@ namespace PMKUnlocker
         private Button btnAdbRemoveLock;
         private Button btnAdbFactoryReset;
         private Button btnAdbPartitions; // ROOT partition list + RW remount
+        // Xiaomi MiAssistant (Sideload) — mi getdevices / getcodebase / getregion / getsn …
+        private Button btnAdbMiSideload;
         private ComboBox cmbAdbReboot;
         private Button btnAdbRebootExecute;
 

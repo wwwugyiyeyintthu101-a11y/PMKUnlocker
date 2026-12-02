@@ -1027,6 +1027,146 @@ namespace PMKUnlocker
             Log("Done.", Color.LightGreen);
         }
 
+    // --- Xiaomi MiAssistant (Sideload) — ADB tab ရဲ့ 6th button ---
+    private async void BtnXiaomiSideloadInfo_Click(object sender, EventArgs e)
+    {
+        Log("========================================================", Color.FromArgb(0, 180, 255));
+        Log(" XIAOMI SIDELOAD INFO (Mi Assistant)", Color.White);
+        Log("========================================================", Color.FromArgb(0, 180, 255));
+        Log("[i] mi getdevices / getcodebase / getregion / getsn … — Mi Assistant USB ကနေ တိုက်ရိုက်ဖတ်", Color.Gray);
+
+        SetProgress(10, "Searching Mi Assistant device", "...");
+        bool present = await Task.Run(() => MiAssistantClient.IsPresent());
+        if (!present)
+        {
+            SetProgress(0, "No Mi Assistant device", "0 MB/s");
+            Log("[!] Mi Assistant (sideload) USB device မတွေ့ပါ။", Color.OrangeRed);
+            ConfirmDialog.Show(
+                "Mi Assistant ဖုန်း မတွေ့ပါ" + Environment.NewLine + Environment.NewLine +
+                "ဖုန်းကို Sideload mode ထဲ ထည့်ပါ :" + Environment.NewLine +
+                "• ဖုန်း ပိတ်ပြီး Volume Up + Volume Down + Power ကို ဆက်ထိန်း" + Environment.NewLine +
+                "• Mi Recovery မှာ 'Connect with MiAssistant' ကို ရွေး" + Environment.NewLine +
+                "• USB ချိတ်ပြီး Mi Assistant စာမျက်နှာ ပေါ်မှာ ထားပါ" + Environment.NewLine + Environment.NewLine +
+                "MiAssistantTool စတဲ့ တခြား tool ဖွင့်ထားရင် ပိတ်ပါ (USB တစ်ချိန်တည်း မရ)။" + Environment.NewLine +
+                "MiAssistant driver မရှိရင် Device Manager မှာ အရင်တင်ပါ။",
+                "Xiaomi Sideload Info", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+
+        SetProgress(25, "Connecting Mi Assistant", "...");
+        MiAssistantClient.MiInfo info = null;
+        string error = "";
+        await Task.Run(() =>
+        {
+            try { info = MiAssistantClient.ReadInfo(m => BeginInvoke(new Action(() => Log(m, Color.Gray)))); }
+            catch (Exception ex) { error = ex.Message; }
+        });
+
+        SetProgress(80, "Mi Assistant info", "...");
+        if (info == null)
+        {
+            SetProgress(0, "Mi Assistant read failed", "0 MB/s");
+            Log("[X] ဖတ်မရပါ: " + error, Color.OrangeRed);
+            ConfirmDialog.Show(
+                "Mi Assistant နဲ့ ချိတ်ဆက်မရပါ" + Environment.NewLine + Environment.NewLine +
+                "အကြောင်းရင်း : " + error + Environment.NewLine + Environment.NewLine +
+                "• ဖုန်းက Mi Assistant (Sideload) mode မှာ ရှိရမယ် — Android normal boot မဖြစ်ရ" + Environment.NewLine +
+                "• MiAssistantTool စတဲ့ တခြား tool ကို ပိတ်ပါ" + Environment.NewLine +
+                "• ကေဘယ်လ်/USB ပေါက် ပြောင်းပြီး ပြန်ချိတ်ပါ",
+                "Xiaomi Sideload Info", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+
+        LogPair("Device", Show(info.Device), Color.Cyan, Color.White);
+        LogPair("Version", Show(info.Version), Color.Cyan, Color.White);
+        LogPair("Serial Number", Show(info.Serial), Color.Cyan, Color.White);
+        LogPair("Codebase", Show(info.Codebase), Color.Cyan, Color.White);
+        LogPair("Branch", Show(info.Branch), Color.Cyan, Color.White);
+        LogPair("Language", Show(info.Language), Color.Cyan, Color.White);
+        LogPair("Region", Show(info.Region), Color.Cyan, Color.LightGreen);
+        LogPair("ROM Zone", Show(info.RomZone), Color.Cyan, Color.LightGreen);
+        Log("[OK] Mi Assistant info ဖတ်ပြီး — Region / ROM Zone ကို ဖုန်းနဲ့ တိုက်စစ်နိုင်တယ်။", Color.LightGreen);
+        SetProgress(100, "Mi Assistant info ready", "Done");
+
+        // ဖုန်းကို Sideload mode ကနေ ထွက်ချင်လား မေး (reboot:)
+        if (ConfirmDialog.Show(
+            "Mi Assistant info ရပြီ။" + Environment.NewLine + Environment.NewLine +
+            "ဖုန်းကို ပြန် boot (reboot) လုပ်မလား? — Sideload mode ကနေ ထွက်မယ်။",
+            "Mi Reboot", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+        {
+            string rbErr = "";
+            await Task.Run(() =>
+            {
+                try { MiAssistantClient.RunCommand("reboot:", m => BeginInvoke(new Action(() => Log(m, Color.Gray)))); }
+                catch (Exception ex) { rbErr = ex.Message; }
+            });
+            if (rbErr.Length == 0) Log("[OK] reboot ပို့ပြီး။", Color.LightGreen);
+            else Log("[X] reboot မအောင်: " + rbErr, Color.OrangeRed);
+        }
+
+        static string Show(string v) => string.IsNullOrWhiteSpace(v) ? "—" : v;
+    }
+
+    // Mi Assistant ကနေ format-data: (userdata ဖျက်) — ခွင့်ပြုချက် မေး
+    private async void BtnXiaomiSideloadFormat_Click(object sender, EventArgs e)
+    {
+        if (!MiAssistantClient.IsPresent())
+        {
+            ConfirmDialog.Show(
+                "Mi Assistant (sideload) ဖုန်း မတွေ့ပါ။" + Environment.NewLine + Environment.NewLine +
+                "Volume Up + Volume Down + Power → Mi Recovery → 'Connect with MiAssistant' ကို ရွေးပါ။",
+                "Mi Format Data", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+
+        if (ConfirmDialog.Show(
+            "Mi Assistant → format-data" + Environment.NewLine + Environment.NewLine +
+            "ဖုန်းရဲ့ userdata ကို ဖျက် (factory reset) လုပ်မယ် —" + Environment.NewLine +
+            "• ဓာတ်ပုံ / application / အကောင့် အားလုံး ပျက်မယ်" + Environment.NewLine +
+            "• FRP bypass မဟုတ် — setup wizard မှာ Google account ပြန်တောင်းနိုင်တယ်" + Environment.NewLine + Environment.NewLine +
+            "ဖုန်းပိုင်ရှင် ခွင့်ပြုချက် ရှိမှ လုပ်ပါ။ ဆက်လုပ်မလား?",
+            "Confirm Mi Format Data", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+            return;
+
+        Log(" FORMAT DATA (Mi Assistant)", Color.White);
+        string error = "";
+        await Task.Run(() =>
+        {
+            try { MiAssistantClient.RunCommand("format-data:", m => BeginInvoke(new Action(() => Log(m, Color.Gray)))); }
+            catch (Exception ex) { error = ex.Message; }
+        });
+
+        if (error.Length == 0)
+            Log("[OK] format-data ပို့ပြီး — ဖုန်း ပြန် boot လုပ်နေတယ်။", Color.LightGreen);
+        else
+        {
+            Log("[X] format-data မအောင်: " + error, Color.OrangeRed);
+            ConfirmDialog.Show("Format မရပါ : " + error, "Mi Format Data", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+    }
+
+    // Mi Assistant ကနေ reboot: — Sideload mode ထွက်
+    private async void BtnXiaomiSideloadReboot_Click(object sender, EventArgs e)
+    {
+        if (!MiAssistantClient.IsPresent())
+        {
+            ConfirmDialog.Show("Mi Assistant (sideload) ဖုန်း မတွေ့ပါ။", "Mi Reboot", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+        Log("[*] Mi Assistant → reboot:", Color.Orange);
+        string error = "";
+        await Task.Run(() =>
+        {
+            try { MiAssistantClient.RunCommand("reboot:", m => BeginInvoke(new Action(() => Log(m, Color.Gray)))); }
+            catch (Exception ex) { error = ex.Message; }
+        });
+        if (error.Length == 0) Log("[OK] reboot ပို့ပြီး။", Color.LightGreen);
+        else
+        {
+            Log("[X] reboot မအောင်: " + error, Color.OrangeRed);
+            ConfirmDialog.Show("Reboot မရပါ : " + error, "Mi Reboot", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+    }
         // --- Fastboot Handlers ---
 
     }

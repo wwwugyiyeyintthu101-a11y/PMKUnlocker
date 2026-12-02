@@ -1,0 +1,329 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text;
+using System.Threading;
+using LibUsbDotNet;
+using LibUsbDotNet.Info;
+using LibUsbDotNet.Main;
+
+namespace PMKUnlocker
+{
+// Xiaomi MiAssistant (Sideload / Mi Assistant mode) — ADB transport ကို bulk USB နဲ့ တိုက်ရိုက်ပြောတယ်။
+// interface class 0xFF / subclass 0x42 / protocol 0x01 ရှိတဲ့ interface ကို ရွေး၊ CNXN("host::") ပွဲပြီး
+// "sideload::" ပြန်လာမှ command တွေ ပို့တယ် (OPEN service → OKAY/WRTE → CLSE)။
+// Service တွေ: getdevice: getversion: getsn: getcodebase: getbranch: getlanguage: getregion: getromzone:
+//              format-data: reboot:
+public static class MiAssistantClient
+{
+    private const uint CmdCnxn = 0x4E584E43;
+    private const uint CmdOpen = 0x4E45504F;
+    private const uint CmdOkay = 0x59414B4F;
+    private const uint CmdWrte = 0x45545257;
+    private const uint CmdClse = 0x45534C43;
+    private const uint AdbVersion = 0x01000001;
+    private const int MaxData = 1024 * 1024;
+    private const int PacketHeader = 24;
+
+    private const byte SideloadClass = 0xFF;
+    private const byte SideloadSubClass = 0x42;
+    private const byte SideloadProtocol = 0x01;
+
+    private sealed class Session : IDisposable
+    {
+        public UsbDevice? Device;
+        public UsbEndpointWriter? Writer;
+        public UsbEndpointReader? Reader;
+        public int ClaimedInterface = -1;
+
+        public void Dispose()
+        {
+            try { if (Device is IUsbDevice w && ClaimedInterface >= 0) w.ReleaseInterface(ClaimedInterface); } catch { }
+            try { Writer?.Dispose(); } catch { }
+            try { Reader?.Dispose(); } catch { }
+            try { Device?.Close(); } catch { }
+        }
+    }
+
+    private sealed class Packet
+    {
+        public uint Cmd;
+        public uint Arg0;
+        public uint Arg1;
+        public uint Len;
+        public byte[] Payload = Array.Empty<byte>();
+    }
+
+    // ---- device discovery ----
+
+    public static bool IsSideloadInterface(UsbInterfaceInfo iface)
+    {
+        var d = iface.Descriptor;
+        return (byte)d.Class == SideloadClass && (byte)d.SubClass == SideloadSubClass && (byte)d.Protocol == SideloadProtocol;
+    }
+
+    public static string? FindSideloadDevice(out int vid, out int pid)
+    {
+        vid = 0; pid = 0;
+        try
+        {
+            foreach (UsbRegistry reg in UsbDevice.AllDevices)
+            {
+                if (reg.Device == null) continue;
+                foreach (var cfg in reg.Device.Configs)
+                {
+                    if (!cfg.InterfaceInfoList.Any(IsSideloadInterface)) continue;
+                    vid = reg.Vid; pid = reg.Pid;
+                    string nm = reg.Name ?? "";
+                    return $"{reg.Vid:X4}:{reg.Pid:X4}" + (string.IsNullOrWhiteSpace(nm) ? " Mi Assistant" : " " + nm);
+                }
+            }
+        }
+        catch { /* driver/libusb missing */ }
+        return null;
+    }
+
+    public static bool IsPresent() => FindSideloadDevice(out _, out _) != null;
+
+    // ---- low level USB ----
+
+    private static Session Open(Action<string>? log)
+    {
+        string? found = FindSideloadDevice(out int vid, out int pid);
+        if (found == null) throw new InvalidOperationException("Mi Assistant (sideload) USB device မတွေ့ပါ။");
+        log?.Invoke(" • Device : " + found);
+
+        UsbDevice? dev = UsbDevice.OpenUsbDevice(new UsbDeviceFinder(vid, pid));
+        if (dev == null) throw new InvalidOperationException("USB open မရပါ — Mi Assistant tool / driver ကို ပိတ်ပြီး ပြန်စမ်းပါ။");
+        var session = new Session { Device = dev };
+        try
+        {
+            byte? inEp = null, outEp = null;
+            int ifaceNum = -1;
+            foreach (var cfg in dev.Configs)
+            {
+                foreach (var iface in cfg.InterfaceInfoList)
+                {
+                    if (!IsSideloadInterface(iface)) continue;
+                    byte? iEp = null, oEp = null;
+                    foreach (var ep in iface.EndpointInfoList)
+                    {
+                        byte addr = ep.Descriptor.EndpointID;
+                        byte transfer = (byte)(ep.Descriptor.Attributes & 0x03);
+                        if (transfer != 2) continue; // bulk only
+                        if ((addr & 0x80) != 0) iEp = addr; else oEp = addr;
+                    }
+                    if (iEp.HasValue && oEp.HasValue)
+                    {
+                        inEp = iEp; outEp = oEp; ifaceNum = iface.Descriptor.InterfaceID;
+                        break;
+                    }
+                }
+                if (ifaceNum >= 0) break;
+            }
+
+            if (ifaceNum < 0)
+            {
+                // ခွဲခြားမရတဲ့ firmware တွေအတွက် — Mi Assistant ရဲ့ ထုံးစံ endpoint အတွဲ
+                inEp = 0x81; outEp = 0x02; ifaceNum = 0;
+            }
+
+            if (dev is IUsbDevice whole)
+            {
+                try { whole.SetConfiguration(1); } catch { }
+                if (whole.ClaimInterface(ifaceNum)) session.ClaimedInterface = ifaceNum;
+                else if (ifaceNum != 0 && whole.ClaimInterface(0)) { session.ClaimedInterface = 0; ifaceNum = 0; }
+                else
+                {
+                    // WinUSB လမ်းပေါ်မှာ claim မလိုတဲ့အခါ ရှိတယ် — endpoint နဲ့ ဆက်စမ်း
+                    log?.Invoke("[!] ClaimInterface မရ — endpoint နဲ့ ဆက်စမ်းမယ်။");
+                }
+            }
+
+            session.Writer = dev.OpenEndpointWriter((WriteEndpointID)(outEp!.Value & 0x7F), EndpointType.Bulk);
+            session.Reader = dev.OpenEndpointReader((ReadEndpointID)inEp!.Value, 4096, EndpointType.Bulk);
+            log?.Invoke($" • Bulk EP : OUT 0x{outEp.Value:X2} / IN 0x{inEp.Value:X2} (iface {ifaceNum})");
+            return session;
+        }
+        catch
+        {
+            session.Dispose();
+            throw;
+        }
+    }
+
+    private static void WriteAll(Session s, byte[] buf, int timeout = 5000)
+    {
+        int offset = 0;
+        while (offset < buf.Length)
+        {
+            var slice = new byte[buf.Length - offset];
+            Array.Copy(buf, offset, slice, 0, slice.Length);
+            var err = s.Writer!.Write(slice, 0, slice.Length, timeout, out int sent);
+            if (err != ErrorCode.None || sent <= 0) throw new InvalidOperationException("USB write မအောင်: " + err);
+            offset += sent;
+        }
+    }
+
+    private static byte[] ReadExact(Session s, int count, int timeout = 5000)
+    {
+        var buf = new byte[count];
+        int offset = 0;
+        while (offset < count)
+        {
+            var err = s.Reader!.Read(buf, offset, count - offset, timeout, out int got);
+            if (err != ErrorCode.None || got <= 0) throw new InvalidOperationException("USB read မအောင်: " + err);
+            offset += got;
+        }
+        return buf;
+    }
+
+    private static void Send(Session s, uint cmd, uint arg0, uint arg1, byte[]? data)
+    {
+        data ??= Array.Empty<byte>();
+        var head = new byte[PacketHeader];
+        BitConverter.GetBytes(cmd).CopyTo(head, 0);
+        BitConverter.GetBytes(arg0).CopyTo(head, 4);
+        BitConverter.GetBytes(arg1).CopyTo(head, 8);
+        BitConverter.GetBytes((uint)data.Length).CopyTo(head, 12);
+        BitConverter.GetBytes(0u).CopyTo(head, 16);
+        BitConverter.GetBytes(cmd ^ 0xFFFFFFFF).CopyTo(head, 20);
+        WriteAll(s, head);
+        if (data.Length > 0) WriteAll(s, data);
+    }
+
+    private static Packet Read(Session s)
+    {
+        var head = ReadExact(s, PacketHeader);
+        var pkt = new Packet
+        {
+            Cmd = BitConverter.ToUInt32(head, 0),
+            Arg0 = BitConverter.ToUInt32(head, 4),
+            Arg1 = BitConverter.ToUInt32(head, 8),
+            Len = BitConverter.ToUInt32(head, 12)
+        };
+        if (pkt.Len > 0 && pkt.Len <= MaxData) pkt.Payload = ReadExact(s, (int)pkt.Len);
+        return pkt;
+    }
+
+    private static bool LooksLikeSideload(Packet? pkt)
+    {
+        if (pkt == null || pkt.Cmd != CmdCnxn || pkt.Payload.Length < 10) return false;
+        string text = Encoding.ASCII.GetString(pkt.Payload, 0, Math.Min(pkt.Payload.Length, 16));
+        return text.StartsWith("sideload::", StringComparison.Ordinal);
+    }
+
+    // CNXN("host::") → အဆင့်ဆင့် ပြန်လာတဲ့ ပို့စာ စစ်ပြီး sideload:: ရမှ true
+    private static void Connect(Session s, Action<string>? log)
+    {
+        Send(s, CmdCnxn, AdbVersion, MaxData, Encoding.ASCII.GetBytes("host::\0"));
+        Packet? last = null;
+        for (int i = 0; i < 10; i++)
+        {
+            last = Read(s);
+            if (last.Cmd == CmdCnxn) break;
+        }
+        if (!LooksLikeSideload(last))
+            throw new InvalidOperationException("ဖုန်းက 'sideload::' ပြန်မလာပါ — Mi Assistant mode မှာ မဟုတ်ဘူး ဖြစ်နိုင်တယ်။");
+        log?.Invoke(" • Handshake : " + Encoding.ASCII.GetString(last!.Payload).Trim('\0', '\r', '\n'));
+    }
+
+    // OPEN service "cmd:" → OKAY ရလား စစ်ပြီး → WRTE payload → CLSE အထိ ဖတ်
+    private static string RunService(Session s, string service, int timeout = 5000)
+    {
+        var payload = Encoding.ASCII.GetBytes(service + "\0");
+        Send(s, CmdOpen, 1, 0, payload);
+
+        Packet ack = Read(s);
+        if (ack.Cmd == CmdClse)
+            throw new InvalidOperationException("Service ငြင်းပယ်ခံရ: " + service.TrimEnd(':'));
+
+        string result = "";
+        if (ack.Cmd == CmdWrte)
+        {
+            result = Encoding.ASCII.GetString(ack.Payload);
+        }
+        else if (ack.Cmd == CmdOkay)
+        {
+            Packet data = Read(s);
+            if (data.Cmd == CmdWrte) result = Encoding.ASCII.GetString(data.Payload);
+        }
+
+        // နောက်ဆုံး CLSE (or OKAY/CLSE အတွဲ) ကို ဖတ်ပြီး ပွတ်ဆင်း
+        try
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                Packet tail = Read(s);
+                if (tail.Cmd == CmdClse) break;
+            }
+        }
+        catch { /* device ကို ပြန်မပိတ်ရင် မစိုးရိမ်ရ */ }
+
+        return result.TrimEnd('\r', '\n', '\0');
+    }
+
+    // ---- public API ----
+
+    public sealed class MiInfo
+    {
+        public string Device = "";
+        public string Version = "";
+        public string Serial = "";
+        public string Codebase = "";
+        public string Branch = "";
+        public string Language = "";
+        public string Region = "";
+        public string RomZone = "";
+
+        public IEnumerable<(string Label, string Value)> Rows()
+        {
+            yield return ("Device", Device);
+            yield return ("Version", Version);
+            yield return ("Serial Number", Serial);
+            yield return ("Codebase", Codebase);
+            yield return ("Branch", Branch);
+            yield return ("Language", Language);
+            yield return ("Region", Region);
+            yield return ("ROM Zone", RomZone);
+        }
+    }
+
+    // ဖုန်းအချက်အလက် အားလုံး ဖတ်
+    public static MiInfo ReadInfo(Action<string>? log)
+    {
+        using var s = Open(log);
+        Connect(s, log);
+        return new MiInfo
+        {
+            Device = RunService(s, "getdevice:"),
+            Version = RunService(s, "getversion:"),
+            Serial = RunService(s, "getsn:"),
+            Codebase = RunService(s, "getcodebase:"),
+            Branch = RunService(s, "getbranch:"),
+            Language = RunService(s, "getlanguage:"),
+            Region = RunService(s, "getregion:"),
+            RomZone = RunService(s, "getromzone:")
+        };
+    }
+
+    // service တစ်ခုတည်း ပို့ (format-data: / reboot:)
+    public static string RunCommand(string service, Action<string>? log)
+    {
+        using var s = Open(log);
+        Connect(s, log);
+        string reply = RunService(s, service, 8000);
+        log?.Invoke(" • Reply : " + reply);
+        return reply;
+    }
+
+    // Mi Assistant ဖုန်းကို ချိတ်ဆက် စစ်ဆေး (အချက်အလက် မဖတ်)
+    public static string Probe(Action<string>? log)
+    {
+        using var s = Open(log);
+        Connect(s, log);
+        return "Mi Assistant (sideload) OK";
+    }
+}
+}

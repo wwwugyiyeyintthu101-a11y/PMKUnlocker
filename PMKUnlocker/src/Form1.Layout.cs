@@ -400,7 +400,11 @@ namespace PMKUnlocker
                 await RunAdbFrpResetAsync("ADB device (any brand)");
             };
 
-            Panel grpAdbInfo = CreateGroupPanel("ADB · INFO", UiX(0), UiY(0), 2, btnAdbInfo, btnAdbBatteryInfo, btnAdbPartitions);
+            // Xiaomi Sideload Info — Mi Assistant mode ကနေ info ဖတ် (MiAssistantTool ရဲ့ mi getdevices/getcodebase/…) ကို ခလုတ်တစ်ခုတည်းနဲ့
+        btnAdbMiSideload = Create3DButton("📲 Sideload Info", UiX(0), UiY(1), UiBtnW, UiBtnH, ButtonTheme.Purple);
+        btnAdbMiSideload.Click += BtnXiaomiSideloadInfo_Click;
+
+        Panel grpAdbInfo = CreateGroupPanel("ADB · INFO", UiX(0), UiY(0), 3, btnAdbInfo, btnAdbBatteryInfo, btnAdbPartitions, btnAdbMiSideload);
             Panel grpAdbApps = CreateGroupPanel("ADB · APPS", UiX(0) + 360, UiY(0), 3, btnAdbListApps, btnAdbInstallApk, btnAdbScreenshot);
             // FRP Reset ကို "Install APK" ရဲ့ အောက်မှာ ထည့်တယ် (APPS group ရဲ့ ဒုတိယ row)
             grpAdbApps.Height = 104;                                  // row ၂ ခု (Install APK အောက် တစ်တန်း)
