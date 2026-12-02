@@ -68,6 +68,15 @@ namespace PMKUnlocker
                     return t.All(char.IsDigit);
                 case "max-download-size":
                     return t.StartsWith("0x", StringComparison.OrdinalIgnoreCase) || t.All(char.IsDigit);
+                case "is-userspace":
+                    return t.Equals("yes", StringComparison.OrdinalIgnoreCase) || t.Equals("no", StringComparison.OrdinalIgnoreCase);
+                case "slot-suffixes":
+                    return t.Length > 0 && t.Length <= 2 && t.All(c => c == 'a' || c == 'b');
+                case "api-level":
+                case "first-api-level":
+                    return t.All(char.IsDigit);
+                case "version-security-patch":
+                    return t.Length == 10 && t[4] == '-' && t[7] == '-';
                 default:
                     return true;
             }
@@ -114,11 +123,20 @@ namespace PMKUnlocker
                 new[] { "off-mode-charge", "Off-mode charge" },
                 new[] { "serialno",       "Serial" },
                 new[] { "cpuid",          "CPU ID" },
+                new[] { "is-userspace", "Userspace (fastbootd)" },
+                new[] { "slot-suffixes", "Slot suffixes" },
+                new[] { "api-level", "Android API level" },
+                new[] { "first-api-level", "First API level" },
+                new[] { "version-security-patch", "Security patch" },
+                new[] { "version-radio", "Radio" },
+                new[] { "hw-revision", "HW revision" },
+                new[] { "fuse-state", "Fuse state (security)" },
+                new[] { "battery-soc-ok", "Battery SOC OK" },
             };
 
             // One unit per key shown, plus the initial query and the final terminal — the strip must walk
             // 0 → 100 instead of sitting on the previous job's number while getvar runs.
-            BeginAggregateProgress(show.Length + 2, "Reading fastboot variables");
+            BeginAggregateProgress(show.Length + 8, "Reading fastboot variables");
             string outp = await ExecuteCommandQuickAsync("fastboot.exe", args);
             AggregateStep(1, "Device variables read");
             Dictionary<string, string> vars = ParseFastbootVars(outp);
@@ -181,6 +199,18 @@ namespace PMKUnlocker
                         return hwCol;
                     case "max-download-size":
                         return hwCol;
+                    case "api-level":
+                    case "first-api-level":
+                        return hwCol;
+                    case "is-userspace":
+                    case "slot-suffixes":
+                    case "version-security-patch":
+                    case "battery-soc-ok":
+                        return uniCol;
+                    case "hw-revision":
+                        return sysCol;
+                    case "fuse-state":
+                        return v.TrimEnd('h', 'x', 'H', 'X') == "0" ? okCol : warnCol;
                     default:
                         return sysCol;
                 }
@@ -211,10 +241,51 @@ namespace PMKUnlocker
             if (allFailed && rejected > 0)
                 Log("[i] " + rejected + " value(s) ignored (inconsistent on this fastboot variant).", Color.Gray);
 
+            // ---- PARTITIONS / SLOT STATE — ဖုန်းအများစုမှာ 'getvar all' ထဲ မပါလို့ သီးခြားမေးတယ် ----
+            var extraQueries = new (string key, string label, Color col, bool hexSize)[]
+            {
+                ("partition-size:boot", "boot size", hwCol, true),
+                ("partition-size:vendor", "vendor size", hwCol, true),
+                ("partition-size:system", "system size", hwCol, true),
+                ("partition-size:userdata", "userdata size", hwCol, true),
+                ("slot-unbootable:a", "Slot A unbootable", sysCol, false),
+                ("slot-unbootable:b", "Slot B unbootable", sysCol, false),
+            };
+            int extraShown = 0;
+            var extraDump = new System.Text.StringBuilder();
+            Log("", Color.FromArgb(0, 110, 170));
+            Log("---- PARTITIONS / SLOT STATE ----", Color.FromArgb(0, 180, 255));
+            foreach (var q in extraQueries)
+            {
+                AggregateStep(1, "Reading " + q.key);
+                string r = await ExecuteCommandQuickAsync("fastboot.exe", "getvar " + q.key);
+                extraDump.Append(r).Append("\n");
+                string v = GetvarValue(r, q.key);
+                if (string.IsNullOrWhiteSpace(v) || v.IndexOf("FAILED", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                // 0x prefix ပါ/မပါ — hex string ဆိုရင် MB ပါ တွက်ပြ (Xiaomi bootloader က 0x မထည့်ဘဲ ပြန်တယ်)
+                if (q.hexSize)
+                {
+                    string hex = v.StartsWith("0x", StringComparison.OrdinalIgnoreCase) ? v.Substring(2) : v.Trim();
+                    if (hex.Length > 0 && hex.All(c => Uri.IsHexDigit(c)) &&
+                        long.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out long bytes))
+                    {
+                        v = "0x" + bytes.ToString("X") + "  (" + (bytes >= 1073741824
+                            ? (bytes / 1073741824.0).ToString("0.##", CultureInfo.InvariantCulture) + " GB"
+                            : (bytes / 1048576.0).ToString("0.##", CultureInfo.InvariantCulture) + " MB") + ")";
+                    }
+                }
+                LogPair(q.label.PadRight(22) + ": ", v, lbl, q.col);
+                extraShown++;
+            }
+            if (extraShown == 0)
+                Log("(partition/slot queries not supported on this bootloader)", Color.Gray);
+            else
+                Log("[i] " + shown + " key variables + " + extraShown + " partition/slot rows shown.", Color.Gray);
+
             try
             {
                 string dump = Path.Combine(Path.GetTempPath(), "pmk_fastboot_vars.txt");
-                File.WriteAllText(dump, "=== " + args + " ===\n" + rawAll);
+                File.WriteAllText(dump, "=== " + args + " ===\n" + rawAll + "\n=== partitions/slots ===\n" + extraDump);
                 Log("[i] Full dump: " + dump, Color.Gray);
             }
             catch (Exception ex)
