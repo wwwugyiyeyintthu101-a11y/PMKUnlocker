@@ -618,9 +618,9 @@ namespace PMKUnlocker
                     "Confirm Remove Lock", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
                 return;
 
-            Log("========================================================", Color.FromArgb(0, 180, 255));
+            Log("==============================", Color.FromArgb(0, 180, 255));
             Log("   REMOVE PATTERN / PIN / PASSWORD", Color.White);
-            Log("========================================================", Color.FromArgb(0, 180, 255));
+            Log("==============================", Color.FromArgb(0, 180, 255));
 
             string id = (await ProbeSuAsync()).Trim();
             bool hasRoot = id.Contains("uid=0");
@@ -691,9 +691,9 @@ namespace PMKUnlocker
             }
             AggregateStep(1, "Reading partition list");
 
-            Log("========================================================", Color.FromArgb(0, 180, 255));
+            Log("==============================", Color.FromArgb(0, 180, 255));
             Log("   ROOT PARTITIONS (by-name)", Color.White);
-            Log("========================================================", Color.FromArgb(0, 180, 255));
+            Log("==============================", Color.FromArgb(0, 180, 255));
 
             // One push + one run — names/sizes/mounts/dm (was: N+ adb calls per dm-* → slow)
             // size ယူရာမှာ blockdev/basename/readlink ကို partition တိုင်းမှာ fork လုပ် → 18s+
@@ -925,9 +925,9 @@ namespace PMKUnlocker
                     "Confirm Factory Reset", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
                 return;
 
-            Log("========================================================", Color.FromArgb(0, 180, 255));
+            Log("==============================", Color.FromArgb(0, 180, 255));
             Log("   FACTORY RESET (ADB)", Color.White);
-            Log("========================================================", Color.FromArgb(0, 180, 255));
+            Log("==============================", Color.FromArgb(0, 180, 255));
 
             await RunAdbFactoryResetCoreAsync();
         }
@@ -1030,10 +1030,7 @@ namespace PMKUnlocker
     // --- Xiaomi MiAssistant (Sideload) — ADB tab ရဲ့ 6th button ---
     private async void BtnXiaomiSideloadInfo_Click(object sender, EventArgs e)
     {
-        Log("========================================================", Color.FromArgb(0, 180, 255));
-        Log(" XIAOMI SIDELOAD INFO (Mi Assistant)", Color.White);
-        Log("========================================================", Color.FromArgb(0, 180, 255));
-        Log("[i] mi getdevices / getcodebase / getregion / getsn … — Mi Assistant USB ကနေ တိုက်ရိုက်ဖတ်", Color.Gray);
+        Log("[i] Mi Assistant USB ကနေ ချိတ်ပြီး ဖတ်မယ်", Color.Gray);
 
         SetProgress(10, "Searching Mi Assistant device", "...");
         bool present = await Task.Run(() => MiAssistantClient.IsPresent());
@@ -1093,15 +1090,21 @@ namespace PMKUnlocker
             return;
         }
 
-        LogPair("Device", Show(info.Device), Color.Cyan, Color.White);
-        LogPair("Version", Show(info.Version), Color.Cyan, Color.White);
-        LogPair("Serial Number", Show(info.Serial), Color.Cyan, Color.White);
-        LogPair("Codebase", Show(info.Codebase), Color.Cyan, Color.White);
-        LogPair("Branch", Show(info.Branch), Color.Cyan, Color.White);
-        LogPair("Language", Show(info.Language), Color.Cyan, Color.White);
-        LogPair("Region", Show(info.Region), Color.Cyan, Color.LightGreen);
-        LogPair("ROM Zone", Show(info.RomZone), Color.Cyan, Color.LightGreen);
-        Log("[OK] Mi Assistant info ဖတ်ပြီး — Region / ROM Zone ကို ဖုန်းနဲ့ တိုက်စစ်နိုင်တယ်။", Color.LightGreen);
+        var facts = new System.Collections.Generic.List<(string, string, Color)>
+        {
+            ("Device", Show(info.Device), Color.White),
+            ("Version", Show(info.Version), Color.White),
+            ("Serial", Show(info.Serial), Color.White),
+            ("Codebase", Show(info.Codebase), Color.White),
+            ("Branch", Show(info.Branch), Color.White),
+            ("Language", Show(info.Language), Color.White),
+            ("Region", Show(info.Region), Color.LightGreen),
+            ("ROM Zone", Show(info.RomZone), Color.LightGreen),
+        };
+        if (!string.IsNullOrWhiteSpace(info.Model)) facts.Insert(1, ("Model", info.Model, Color.White));
+        if (!string.IsNullOrWhiteSpace(info.Codename)) facts.Insert(2, ("Codename", info.Codename, Color.White));
+        LogFactBlock("XIAOMI SIDELOAD INFO (Mi Assistant)", Color.FromArgb(0, 180, 255), facts);
+        Log("[OK] Region " + Show(info.Region) + " · ROM Zone " + Show(info.RomZone), Color.LightGreen);
         SetProgress(100, "Mi Assistant info ready", "Done");
 
         // ဖုန်းကို Sideload mode ကနေ ထွက်ချင်လား မေး (reboot:)

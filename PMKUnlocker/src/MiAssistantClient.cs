@@ -203,15 +203,20 @@ public static class MiAssistantClient
     {
         string? found = FindSideloadDevice(out int vid, out int pid);
         if (found == null) throw new InvalidOperationException("Mi Assistant (sideload) USB device မတွေ့ပါ။");
-        log?.Invoke(" • Device : " + found);
+        log?.Invoke("[i] Device : " + found);
 
         UsbDevice? dev = TryOpen(vid, pid, log);
         if (dev == null)
         {
-            // adb server က ADB interface ကို ကိုင်ထားရင် WinUSB open မရ — ခဏပိတ်ပြီး ပြန်စမ်းတယ်
+            // adb server က ADB interface ကို ကိုင်ထားရင် WinUSB open မရ — ခဏပိတ်ပြီး
+            // ခဏစောင့်ကာ ထပ်စမ်းတယ် (app ကိုယ်တိုင် adb ကို ပြန်ဖွင့်မိတတ်လို့ နှစ်ကြိမ်ထက် ပိုစမ်း)
             log?.Invoke("[i] USB ကို adb server ကိုင်ထားနိုင် — ခဏပိတ်ပြီး ပြန်စမ်းမယ်။");
-            StopAdbServer();
-            dev = TryOpen(vid, pid, log);
+            for (int attempt = 1; attempt <= 6 && dev == null; attempt++)
+            {
+                StopAdbServer();
+                dev = TryOpen(vid, pid, log);          // ရပ်ပြီးချင်း အရင်စမ်း
+                if (dev == null) System.Threading.Thread.Sleep(120);
+            }
         }
         if (dev == null) throw new InvalidOperationException("USB open မရပါ — Mi Assistant tool / driver ကို ပိတ်ပြီး ပြန်စမ်းပါ။");
         var session = new Session { Device = dev };
@@ -261,7 +266,7 @@ public static class MiAssistantClient
 
             session.Writer = dev.OpenEndpointWriter((WriteEndpointID)(outEp!.Value & 0x7F), EndpointType.Bulk);
             session.Reader = dev.OpenEndpointReader((ReadEndpointID)inEp!.Value, 4096, EndpointType.Bulk);
-            log?.Invoke($" • Bulk EP : OUT 0x{outEp.Value:X2} / IN 0x{inEp.Value:X2} (iface {ifaceNum})");
+            log?.Invoke($"[i] Endpoint : OUT 0x{outEp.Value:X2} / IN 0x{inEp.Value:X2} (if {ifaceNum})");
             return session;
         }
         catch
@@ -333,7 +338,7 @@ public static class MiAssistantClient
     }
 
     // CNXN("host::") → အဆင့်ဆင့် ပြန်လာတဲ့ ပို့စာ စစ်ပြီး sideload:: ရမှ true
-    private static void Connect(Session s, Action<string>? log)
+    private static string Connect(Session s, Action<string>? log)
     {
         Send(s, CmdCnxn, AdbVersion, MaxData, Encoding.ASCII.GetBytes("host::") .Concat(new byte[1]).ToArray());
         Packet? last = null;
@@ -344,7 +349,9 @@ public static class MiAssistantClient
         }
         if (!LooksLikeSideload(last))
             throw new InvalidOperationException("ဖုန်းက 'sideload::' ပြန်မလာပါ — Mi Assistant mode မှာ မဟုတ်ဘူး ဖြစ်နိုင်တယ်။");
-        log?.Invoke(" • Handshake : " + Encoding.ASCII.GetString(last!.Payload).Trim('\0', '\r', '\n'));
+        string handshake = Encoding.ASCII.GetString(last!.Payload).Trim('\0', '\r', '\n');
+        log?.Invoke("[i] Mi Assistant handshake OK");
+        return handshake;
     }
 
     // OPEN service "cmd:" → OKAY ရလား စစ်ပြီး → WRTE payload → CLSE အထိ ဖတ်
@@ -387,6 +394,8 @@ public static class MiAssistantClient
     public sealed class MiInfo
     {
         public string Device = "";
+        public string Model = "";
+        public string Codename = "";
         public string Version = "";
         public string Serial = "";
         public string Codebase = "";
@@ -412,8 +421,8 @@ public static class MiAssistantClient
     public static MiInfo ReadInfo(Action<string>? log)
     {
         using var s = Open(log);
-        Connect(s, log);
-        return new MiInfo
+        string handshake = Connect(s, log);
+        var info = new MiInfo
         {
             Device = RunService(s, "getdevice:"),
             Version = RunService(s, "getversion:"),
@@ -424,6 +433,17 @@ public static class MiAssistantClient
             Region = RunService(s, "getregion:"),
             RomZone = RunService(s, "getromzone:")
         };
+        // handshake ထဲက ro.product.* တွေကို Model / Codename အတွက် ခွဲထုတ်
+        foreach (var part in handshake.Split(';'))
+        {
+            int eq = part.IndexOf('=');
+            if (eq <= 0) continue;
+            string key = part.Substring(0, eq).Trim();
+            string val = part.Substring(eq + 1).Trim();
+            if (key.EndsWith("ro.product.model", StringComparison.Ordinal)) info.Model = val;
+            else if (key.EndsWith("ro.product.device", StringComparison.Ordinal)) info.Codename = val;
+        }
+        return info;
     }
 
     // service တစ်ခုတည်း ပို့ (format-data: / reboot:)
@@ -436,7 +456,7 @@ public static class MiAssistantClient
         using var s = Open(log);
         Connect(s, log);
         string reply = RunService(s, service, 8000);
-        log?.Invoke(" • Reply : " + reply);
+        log?.Invoke("[i] Reply : " + reply);
         return reply;
     }
 
