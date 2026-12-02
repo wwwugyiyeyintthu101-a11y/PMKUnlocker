@@ -443,9 +443,50 @@ namespace PMKUnlocker
         // ===== Partition box layout — tab အလိုက် content အမြင့် တိုင်းပြီး =====
         // content အောက်မှာ ကပ်၊ ကျန်တဲ့ နေရာအကုန် partition grid က ယူ
         // (fixed 250F မဟုတ် — ချဲ့/ကျုံးလို့ရအောင် row2 ကို Percent လုပ်)
+// ===== အလျားလိုက် ရှည်တဲ့ picker ဘောင်တွေ tab အကျယ်ထက် မကျော်အောင် ညှိ =====
+        // window ကျုံ့လိုက်ရင် ကွန်ပိုနင့်တွေ ဘောင်ညာဘက် ပြတ်ထွက်တာ ဒီမှာ ကာကွယ်တယ်
+        private int _fitWideBusy;
+        private void FitWidePanels()
+        {
+            if (_fitWideBusy > 0 || tabControl == null) return;
+            _fitWideBusy++;
+            try
+            {
+                foreach (TabPage page in tabControl.TabPages)
+                {
+                    int maxW = page.ClientSize.Width - 30;
+                    if (maxW < 200) continue;
+                    foreach (Control c in page.Controls)
+                    {
+                        if (c.Tag as string != "grp" || !c.Visible) continue;
+                        if (c.Left > 40 || c.Height > 80 || c.Width <= maxW) continue;   // full-width picker row သာ
+                        c.Width = maxW;
+                        if (lblMtkDeviceStatus != null && c.Contains(lblMtkDeviceStatus))
+                        {
+                            lblMtkDeviceStatus.Width = Math.Max(80, c.Width - lblMtkDeviceStatus.Left - 10);
+                            // DA / Auth / Preloader အတန်း သုံးတန်းကို အကျယ်အသစ်အတိုင်း ပြန်နေရာချ
+                            List<Control> rows = c.Controls.Cast<Control>().Where(x => x is Panel && x.Height == 30).OrderBy(x => x.Left).ToList();
+                            if (rows.Count == 3)
+                            {
+                                int rw = (c.Width - 27) / 3;
+                                for (int ri = 0; ri < rows.Count; ri++)
+                                {
+                                    rows[ri].Left = 9 + ri * (rw + 9);
+                                    rows[ri].Width = rw;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            finally { _fitWideBusy--; }
+        }
+
         private void SyncPartitionPanel(bool fixSplitter)
         {
             if (topLayout == null || tabControl == null || panelPartition == null) return;
+
+            FitWidePanels();
 
             TabPage page = tabControl.SelectedTab;
             // tabHisi — partition grid မလို (user request); ကျန် tab အားလုံး ပြ
@@ -579,7 +620,9 @@ namespace PMKUnlocker
                 if (y > 1) pageTop = y;
             }
             catch { }
-            return pageTop + bottom + 4;   // +4 = partition header နဲ့ content ကြား အနည်းဆုံး gap
+            // အုပ်စုတွေ ကိုင်ထားတဲ့ host ကို page ထဲမှာ နေရာချပြီးမှ တိုင်းရမှာ (host.Top မပါလျှင် အောက်ဆုံးတန်း ဖြတ်ခံရ)
+            int hostTop = (host != null && host.Visible) ? host.Top : 0;
+            return pageTop + hostTop + bottom + 6;   // +6 = အောက်ဆုံး ဘောင်နဲ့ partition header ကြား gap
         }
 
         // control က root (TabPage) ထဲမှာ ပါ/မပါ

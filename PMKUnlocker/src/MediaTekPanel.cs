@@ -148,7 +148,7 @@ public partial class Form1
 
         // ================= INFO TAB =================
         TabPage infoTab = mtkModes.TabPages[0];
-        Button btnMtkReadInfo = Create3DButton("🔍 Read Info / GPT", UiX(0), UiY(0), UiBtnW, UiBtnH, ButtonTheme.Cyan);
+        Button btnMtkReadInfo = Create3DButton("🔍 Read Info / GPT", UiX(0), UiY(0), UiFitW, UiFitH, ButtonTheme.Cyan);
         btnMtkReadInfo.Click += async (_, _) =>
         {
             try
@@ -161,13 +161,13 @@ public partial class Form1
         };
         if (toolTipMain != null) Tip(btnMtkReadInfo, "printgpt — read device GPT into the INFO list and the Flash grid. Over a live native DA session the same read runs without a replug and stays on this tab; otherwise mtkclient (one plug cycle).");
 
-        Button btnMtkSaveGpt = Create3DButton("📋 Save GPT", UiX(1), UiY(0), UiBtnW, UiBtnH, ButtonTheme.Purple);
+        Button btnMtkSaveGpt = Create3DButton("📋 Save GPT", UiX(1), UiY(0), UiFitW, UiFitH, ButtonTheme.Purple);
         btnMtkSaveGpt.Click += async (_, _) => { try { await SaveMediaTekGptAsync(); } catch (Exception ex) { Log("[FAIL] " + ex.Message, Color.Red); } };
 
         // Post-flash check, not a flash action: the phone is on Android by now, so this button waits for ADB and
         // asks Android itself whether it finished booting. The wait is bounded, and the report names what it cannot
         // prove instead of turning "adb is up" into "the flash is fine".
-        Button btnMtkVerifyBoot = Create3DButton("✅ Verify Boot (ADB)", UiX(2), UiY(0), UiBtnW, UiBtnH, ButtonTheme.Green);
+        Button btnMtkVerifyBoot = Create3DButton("✅ Verify Boot (ADB)", UiX(2), UiY(0), UiFitW, UiFitH, ButtonTheme.Green);
         btnMtkVerifyBoot.Click += async (_, _) => { try { await VerifyBootAsync(); } catch (Exception ex) { Log("[FAIL] " + ex.Message, Color.Red); } };
         if (toolTipMain != null)
             Tip(btnMtkVerifyBoot, "ADB post-flash check — waits up to 3 minutes for sys.boot_completed=1, then reports the model, build, verified-boot state and the IMEI it can read (masked). Run it after FLASH / Format All / NV restore. The phone must be plugged in with USB debugging on, or the screen unlocked if the build asks.");
@@ -238,15 +238,15 @@ public partial class Form1
         mediaTekInfoGrid.CurrentCellDirtyStateChanged += (_, _) => { if (mediaTekInfoGrid.IsCurrentCellDirty) mediaTekInfoGrid.CommitEdit(DataGridViewDataErrorContexts.Commit); };
         infoTab.Controls.Add(mediaTekInfoGrid);
 
-        btnMtkInfoRead = Create3DButton("📥 Read", 0, 446, UiBtnW, UiBtnH, ButtonTheme.Cyan);
+        btnMtkInfoRead = Create3DButton("📥 Read", 0, 446, UiFitW, UiFitH, ButtonTheme.Cyan);
         btnMtkInfoRead.Click += async (_, _) => { try { await ReadMediaTekInfoSelectedAsync(); } catch (Exception ex) { Log("[FAIL] " + ex.Message, Color.Red); } };
         if (toolTipMain != null) Tip(btnMtkInfoRead, "Dump the ticked partition(s) to a folder — over the live native DA session when one is open (one boot, no replug per partition), otherwise in ONE mtkclient session (printgpt + r per partition). Each file's size comes from the live GPT.");
 
-        btnMtkInfoWrite = Create3DButton("⬆️ Write", 155, 446, UiBtnW, UiBtnH, ButtonTheme.Orange);
+        btnMtkInfoWrite = Create3DButton("⬆️ Write", 155, 446, UiFitW, UiFitH, ButtonTheme.Orange);
         btnMtkInfoWrite.Click += async (_, _) => { try { await WriteMediaTekInfoSelectedAsync(); } catch (Exception ex) { Log("[FAIL] " + ex.Message, Color.Red); } };
         if (toolTipMain != null) Tip(btnMtkInfoWrite, "Write an image to the ONE ticked partition — over the live native DA when one is open (no replug, readback verified), otherwise mtkclient. The image must be raw and exactly the partition's size; preloader / gpt / otp / flashinfo are refused. Confirmation required.");
 
-        btnMtkInfoErase = Create3DButton("🗑️ Erase", 310, 446, UiBtnW, UiBtnH, ButtonTheme.Red);
+        btnMtkInfoErase = Create3DButton("🗑️ Erase", 310, 446, UiFitW, UiFitH, ButtonTheme.Red);
         btnMtkInfoErase.Click += async (_, _) => { try { await EraseMediaTekInfoSelectedAsync(); } catch (Exception ex) { Log("[FAIL] " + ex.Message, Color.Red); } };
         if (toolTipMain != null) Tip(btnMtkInfoErase, "Erase the ticked partition(s) — over the live native DA when one is open (the session stays live, no reset, no replug), otherwise in ONE mtkclient session with reset. preloader / gpt / otp / flashinfo are refused. Confirmation required.");
         infoTab.Controls.AddRange(new Control[] { btnMtkInfoRead, btnMtkInfoWrite, btnMtkInfoErase });
@@ -254,30 +254,30 @@ public partial class Form1
         // ================= UNLOCK TAB =================
         TabPage unlockTab = mtkModes.TabPages[1];
         // mtkclient syntax: e <partition> = erase, w <partition> <file> = write
-        Button btnMtkFrpRemove = Create3DButton("🔑 FRP Remove", UiX(0), UiY(0), UiBtnW, UiBtnH, ButtonTheme.Cyan);
+        Button btnMtkFrpRemove = Create3DButton("🔑 FRP Remove", UiX(0), UiY(0), UiFitW, UiFitH, ButtonTheme.Cyan);
         btnMtkFrpRemove.Click += async (_, _) => { try { await MtkServiceEraseAsync(userlock: false); } catch (Exception ex) { Log("[FAIL] " + ex.Message, Color.Red); } };
         if (toolTipMain != null) Tip(btnMtkFrpRemove, "Erase frp only + reset, native when a session is live and mtkclient otherwise. Confirmation required. Userdata and NV are kept; verify Android setup afterwards.");
 
-        Button btnMtkUserlockRemove = Create3DButton("📱 Userlock Remove", UiX(1), UiY(0), UiBtnW, UiBtnH, ButtonTheme.Purple);
+        Button btnMtkUserlockRemove = Create3DButton("📱 Userlock Remove", UiX(1), UiY(0), UiFitW, UiFitH, ButtonTheme.Purple);
         btnMtkUserlockRemove.Click += async (_, _) => { try { await MtkServiceEraseAsync(userlock: true); } catch (Exception ex) { Log("[FAIL] " + ex.Message, Color.Red); } };
         if (toolTipMain != null) Tip(btnMtkUserlockRemove, "Erase userdata only + reset, native when a session is live and mtkclient otherwise. ALL USER DATA IS LOST. Metadata, FRP, NV and bootchain are kept; verify Android setup afterwards.");
 
-        Button btnMtkMiCloud = Create3DButton("☁️ Mi Cloud Remove", UiX(2), UiY(0), UiBtnW, UiBtnH, ButtonTheme.Orange);
+        Button btnMtkMiCloud = Create3DButton("☁️ Mi Cloud Remove", UiX(2), UiY(0), UiFitW, UiFitH, ButtonTheme.Orange);
         btnMtkMiCloud.Click += async (_, _) => { try { await RunMediaTekWorkflowAsync(async () => await MtkEraseAndResetAsync("persist", "[OK] Persist erased — Mi Cloud / account data cleared.")); } catch (Exception ex) { Log("[FAIL] " + ex.Message, Color.Red); } };
         if (toolTipMain != null) Tip(btnMtkMiCloud, "mtkclient e persist + reset in ONE session — Xiaomi Mi Cloud / Mi Account removal.");
 
-        Button btnMtkSeccfgUnlock = Create3DButton("🔓 Bootloader Unlock", UiX(1), UiY(1), UiBtnW, UiBtnH, ButtonTheme.Green);
+        Button btnMtkSeccfgUnlock = Create3DButton("🔓 Bootloader Unlock", UiX(1), UiY(1), UiFitW, UiFitH, ButtonTheme.Green);
         btnMtkSeccfgUnlock.Click += async (_, _) => { try { await SeccfgAutoPatchAsync(true); } catch (Exception ex) { Log("[FAIL] " + ex.Message, Color.Red); } };
         if (toolTipMain != null) Tip(btnMtkSeccfgUnlock, "Native da seccfg unlock + cached patch fallback + reset in ONE session (single plug cycle), auto-retry once.");
 
-        Button btnMtkSeccfgLock = Create3DButton("🔒 Bootloader Relock", UiX(2), UiY(1), UiBtnW, UiBtnH, ButtonTheme.Orange);
+        Button btnMtkSeccfgLock = Create3DButton("🔒 Bootloader Relock", UiX(2), UiY(1), UiFitW, UiFitH, ButtonTheme.Orange);
         btnMtkSeccfgLock.Click += async (_, _) => { try { await SeccfgAutoPatchAsync(false); } catch (Exception ex) { Log("[FAIL] " + ex.Message, Color.Red); } };
         if (toolTipMain != null) Tip(btnMtkSeccfgLock, "Native da seccfg lock + cached patch fallback + reset in ONE session (single plug cycle), auto-retry once.");
 
         Panel grpUnlock = CreateGroupPanel("UNLOCK / REPAIR", UiX(0), UiY(0), 3, btnMtkFrpRemove, btnMtkUserlockRemove, btnMtkMiCloud);
         Panel grpUnlock2 = CreateGroupPanel("SECURE BOOT (SECCFG)", UiX(0), UiY(2), 2, btnMtkSeccfgUnlock, btnMtkSeccfgLock);
 
-        Button btnMtkNvBackup = Create3DButton("📂 NV Backup", UiX(0), UiY(4), UiBtnW, UiBtnH, ButtonTheme.Cyan);
+        Button btnMtkNvBackup = Create3DButton("📂 NV Backup", UiX(0), UiY(4), UiFitW, UiFitH, ButtonTheme.Cyan);
         btnMtkNvBackup.Click += async (_, _) =>
         {
             try
@@ -300,11 +300,11 @@ public partial class Form1
         };
         if (toolTipMain != null) Tip(btnMtkNvBackup, "nvram/nvdata/nvcfg/proinfo/protect1/protect2 in ONE session — through the live native DA when one is open, otherwise one mtkclient session. Destination root is picked (remembered for next time), timestamp subfolder inside, manifest + SHA-256 recorded.");
 
-        Button btnMtkNvRestore = Create3DButton("⬆️ NV Restore", UiX(1), UiY(4), UiBtnW, UiBtnH, ButtonTheme.Purple);
+        Button btnMtkNvRestore = Create3DButton("⬆️ NV Restore", UiX(1), UiY(4), UiFitW, UiFitH, ButtonTheme.Purple);
         btnMtkNvRestore.Click += async (_, _) => { try { await NvRestoreAsync(); } catch (Exception ex) { Log("[FAIL] " + ex.Message, Color.Red); } };
         if (toolTipMain != null) Tip(btnMtkNvRestore, "NV backup folder → write + reset in ONE session. Live native DA: manifest hash-checked and every extent matched to this device byte for byte before anything is sent. No session: mtkclient, sizes pre-checked against the cached GPT.");
 
-        Button btnMtkNvReset = Create3DButton("📶 NV Reset", UiX(0), UiY(4), UiBtnW, UiBtnH, ButtonTheme.Cyan);
+        Button btnMtkNvReset = Create3DButton("📶 NV Reset", UiX(0), UiY(4), UiFitW, UiFitH, ButtonTheme.Cyan);
         btnMtkNvReset.Click += async (_, _) =>
         {
             // The same confirmation NV Erase asks for. This one erases a single partition, but it still cannot be
@@ -316,7 +316,7 @@ public partial class Form1
         };
         if (toolTipMain != null) Tip(btnMtkNvReset, "e nvdata + reset in ONE session, over the live native DA when one is open — erases nvdata ONLY (nvram/nvcfg/proinfo/protect1/protect2 untouched). Run NV Backup first.");
 
-        Button btnMtkNvErase = Create3DButton("🗑 NV Erase", UiX(1), UiY(4), UiBtnW, UiBtnH, ButtonTheme.Red);
+        Button btnMtkNvErase = Create3DButton("🗑 NV Erase", UiX(1), UiY(4), UiFitW, UiFitH, ButtonTheme.Red);
         btnMtkNvErase.Click += async (_, _) =>
         {
             if (MessageBox.Show(this, "Erase ALL NV partitions?\n\n" + string.Join(", ", NvPartitions) + "\n\nIMEI/baseband will be lost — restore an NV backup afterwards.", "NV Erase", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
@@ -330,26 +330,26 @@ public partial class Form1
         Panel grpNv = CreateGroupPanel("NV BACKUP / RESTORE", UiX(0), UiY(4), 2, btnMtkNvBackup, btnMtkNvRestore);
         // The two wipes sit in their own frame, side by side with the frames above: NV Reset is one partition
         // (nvdata), NV Erase is all six. Same row, so the tab height the other tabs use is unchanged.
-        Panel grpNvWipe = CreateGroupPanel("NV RESET / ERASE (DESTRUCTIVE)", UiX(0) + 2 * UiColStep + 25, UiY(4), 2, btnMtkNvReset, btnMtkNvErase);
+        Panel grpNvWipe = CreateGroupPanel("NV RESET / ERASE (DESTRUCTIVE)", UiX(0) + 2 * UiFitStep + 25, UiY(4), 2, btnMtkNvReset, btnMtkNvErase);
 
-        Button btnMtkImeiRead = Create3DButton("📱 IMEI Read (NV)", UiX(0), UiY(6), UiBtnW, UiBtnH, ButtonTheme.Cyan);
+        Button btnMtkImeiRead = Create3DButton("📱 IMEI Read (NV)", UiX(0), UiY(6), UiFitW, UiFitH, ButtonTheme.Cyan);
         btnMtkImeiRead.Click += async (_, _) => { try { await ReadImeiFromBackupAsync(); } catch (Exception ex) { Log("[FAIL] " + ex.Message, Color.Red); } };
         if (toolTipMain != null) Tip(btnMtkImeiRead, "Scan an NV backup folder (nvram.bin / nvdata.bin / proinfo.bin) for IMEI — read-only, no device connection or plug cycle.");
 
-        Button btnMtkFormatAll = Create3DButton("🗑 Format All", UiX(1), UiY(6), UiBtnW, UiBtnH, ButtonTheme.Red);
+        Button btnMtkFormatAll = Create3DButton("🗑 Format All", UiX(1), UiY(6), UiFitW, UiFitH, ButtonTheme.Red);
         btnMtkFormatAll.Click += async (_, _) => { try { await FormatAllAsync(); } catch (Exception ex) { Log("[FAIL] " + ex.Message, Color.Red); } };
         if (toolTipMain != null) Tip(btnMtkFormatAll, "Erase OS + user data partitions (whitelist ∩ live GPT) + reset in ONE session, over the live native DA when one is open and the batched client otherwise. Bootchain (preloader/lk/uboot/tee), seccfg and NV/IMEI are kept. Phone will not boot — reflash full firmware afterwards.");
 
         // Two frames, same 325 px width and gutter as the NV row above: a 1-column frame is 170 px, and at
         // Segoe UI 8.5 Bold these titles measure 161 and 167 px — the closing bracket gets clipped.
         Panel grpImeiRead = CreateGroupPanel("IMEI READ (FROM BACKUP)", UiX(0), UiY(6), 2, btnMtkImeiRead);
-        Panel grpFormatAll = CreateGroupPanel("FORMAT ALL (DESTRUCTIVE)", UiX(0) + 2 * UiColStep + 25, UiY(6), 2, btnMtkFormatAll);
+        Panel grpFormatAll = CreateGroupPanel("FORMAT ALL (DESTRUCTIVE)", UiX(0) + 2 * UiFitStep + 25, UiY(6), 2, btnMtkFormatAll);
 
         // ---- IMEI Write (da imei --write wiring) ----
         Panel grpImeiWrite = new()
         {
             Location = new Point(UiX(0), UiY(8)),
-            Size = new Size(880, 64),
+            Size = new Size(855, 64),   // tab ညာဘက်အဆုံး (15..870) ကျော်မရ
             BackColor = Color.FromArgb(23, 26, 32),
             Tag = "grp"
         };
@@ -362,10 +362,10 @@ public partial class Form1
         KeyPressEventHandler imeiDigitsOnly = (_, e) => { if (!char.IsControl(e.KeyChar) && !char.IsDigit(e.KeyChar)) e.Handled = true; };
         txtImei1.KeyPress += imeiDigitsOnly;
         txtImei2.KeyPress += imeiDigitsOnly;
-        Button btnMtkImeiWrite = Create3DButton("✍ Write IMEI", 465, 30, UiBtnW, UiBtnH, ButtonTheme.Green);
+        Button btnMtkImeiWrite = Create3DButton("✍ Write IMEI", 465, 30, UiFitW, UiFitH, ButtonTheme.Green);
         btnMtkImeiWrite.Click += async (_, _) => { try { await WriteImeiAsync(txtImei1.Text.Trim(), txtImei2.Text.Trim()); } catch (Exception ex) { Log("[FAIL] " + ex.Message, Color.Red); } };
         if (toolTipMain != null) Tip(btnMtkImeiWrite, "mtkclient da imei --write — writes LD0B-format IMEI into nvdata. CSSD (RSA-signed) devices are NOT re-signed without OEM private keys.");
-        var lblImeiCssd = new Label { Text = "CSSD (RSA-signed) devices not re-signed — LD0B devices only", Location = new Point(630, 34), AutoSize = false, Size = new Size(240, 28), ForeColor = Color.FromArgb(255, 170, 60), Font = new Font("Segoe UI", 7.5f), AutoEllipsis = true };
+        var lblImeiCssd = new Label { Text = "CSSD (RSA-signed) devices not re-signed — LD0B devices only", Location = new Point(612, 34), AutoSize = false, Size = new Size(228, 28), ForeColor = Color.FromArgb(255, 170, 60), Font = new Font("Segoe UI", 7.5f), AutoEllipsis = true };
         grpImeiWrite.Controls.AddRange(new Control[] { lblImeiWriteTitle, lblImei1, txtImei1, lblImei2, txtImei2, btnMtkImeiWrite, lblImeiCssd });
 
         unlockTab.Controls.AddRange(new Control[] { grpUnlock, grpUnlock2, grpNv, grpNvWipe, grpImeiRead, grpFormatAll, grpImeiWrite });
@@ -383,12 +383,12 @@ public partial class Form1
 
         // ================= BACKUP TAB =================
         TabPage backupTab = mtkModes.TabPages[2];
-        Button btnMtkBackup = Create3DButton("💾 Backup Selected", UiX(0), UiY(0), UiBtnW, UiBtnH, ButtonTheme.Orange);
+        Button btnMtkBackup = Create3DButton("💾 Backup Selected", UiX(0), UiY(0), UiFitW, UiFitH, ButtonTheme.Orange);
         btnMtkBackup.Click += async (_, _) => { try { await BackupMediaTekAsync(); } catch (Exception ex) { Log("[FAIL] " + ex.Message, Color.Red); } };
 
         // The NV set has one button, on the UNLOCK tab, beside the NV Restore / NV Erase it feeds. It used to sit here
         // too, as a second route to the same six partitions with a second folder shape.
-        Button btnMtkRestore = Create3DButton("⬆️ Restore Image", UiX(1), UiY(0), UiBtnW, UiBtnH, ButtonTheme.Purple);
+        Button btnMtkRestore = Create3DButton("⬆️ Restore Image", UiX(1), UiY(0), UiFitW, UiFitH, ButtonTheme.Purple);
         btnMtkRestore.Click += async (_, _) => { try { await RestoreMediaTekImageAsync(); } catch (Exception ex) { Log("[FAIL] " + ex.Message, Color.Red); } };
 
         Panel grpBackup = CreateGroupPanel("BACKUP / RESTORE", UiX(0), UiY(0), 2, btnMtkBackup, btnMtkRestore);
@@ -399,7 +399,8 @@ public partial class Form1
             // Below the frame, not inside it: the group panel is added first, so index 0 puts it on top of a label
             // that starts within its width, and the first words of the hint are painted over.
             Location = new Point(UiX(0), UiY(0) + 74),
-            Size = new Size(850, 40),
+            AutoSize = false,
+            Size = new Size(840, 56),
             Text = "Tick partitions on the FLASH tab, then Backup Selected: one session reads them all — a live native DA when one is booted, otherwise mtkclient's single multi script — and writes <chipset>_scatter.txt beside the images, so the folder is a firmware package the FLASH tab can re-flash. Restore writes one selected USER partition (exact-size raw backup only). The six NV partitions have their own button on the UNLOCK tab.",
             ForeColor = Color.Gray,
             Font = new Font("Segoe UI", 8f),

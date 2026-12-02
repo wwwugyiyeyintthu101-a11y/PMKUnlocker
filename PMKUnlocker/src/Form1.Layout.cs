@@ -205,23 +205,23 @@ namespace PMKUnlocker
             tabControl.TabPages.AddRange(new TabPage[] { tabAdb, tabFb, tabMtk, tabQc, tabSamsung, tabSpd, tabSpdLoaders, tabHisi });
 
             // --- 1. ADB TAB ---
-            btnAdbInfo = Create3DButton("🔍 Read Full Info", UiX(0), UiY(0), UiBtnW, UiBtnH, ButtonTheme.Cyan);
+            btnAdbInfo = Create3DButton("🔍 Read Full Info", UiX(0), UiY(0), UiFitW, UiFitH, ButtonTheme.Cyan);
             btnAdbInfo.Click += BtnAdbInfo_Click;
 
-            btnAdbBatteryInfo = Create3DButton("🔋 Battery Health", UiX(1), UiY(0), UiBtnW, UiBtnH, ButtonTheme.Green);
+            btnAdbBatteryInfo = Create3DButton("🔋 Battery Health", UiX(1), UiY(0), UiFitW, UiFitH, ButtonTheme.Green);
             btnAdbBatteryInfo.Click += BtnAdbBatteryInfo_Click;
 
-            btnAdbScreenshot = Create3DButton("📸 Screenshot", UiX(2), UiY(0), UiBtnW, UiBtnH, ButtonTheme.Purple);
+            btnAdbScreenshot = Create3DButton("📸 Screenshot", UiX(2), UiY(0), UiFitW, UiFitH, ButtonTheme.Purple);
             btnAdbScreenshot.Click += BtnAdbScreenshot_Click;
 
-            btnAdbListApps = Create3DButton("📦 3rd-Party Apps", UiX(3), UiY(0), UiBtnW, UiBtnH, ButtonTheme.Purple);
+            btnAdbListApps = Create3DButton("📦 3rd-Party Apps", UiX(3), UiY(0), UiFitW, UiFitH, ButtonTheme.Purple);
             btnAdbListApps.Click += BtnAdbListApps_Click;
 
-            btnAdbInstallApk = Create3DButton("📥 Install APK", UiX(4), UiY(0), UiBtnW, UiBtnH, ButtonTheme.Green);
+            btnAdbInstallApk = Create3DButton("📥 Install APK", UiX(4), UiY(0), UiFitW, UiFitH, ButtonTheme.Green);
             btnAdbInstallApk.Click += BtnAdbInstallApk_Click;
 
             // ROOT partition list + selected partition RW remount (ADB tab)
-            btnAdbPartitions = Create3DButton("📂 Partitions (ROOT)", 0, 0, UiBtnW, UiBtnH, ButtonTheme.Cyan);
+            btnAdbPartitions = Create3DButton("📂 Partitions (ROOT)", 0, 0, UiFitW, UiFitH, ButtonTheme.Cyan);
             btnAdbPartitions.Click += BtnAdbPartitions_Click;
             if (toolTipMain != null)
                 Tip(btnAdbPartitions,
@@ -232,7 +232,7 @@ namespace PMKUnlocker
             cmbAdbReboot = new ComboBox
             {
                 Location = new Point(UiX(0) + 130, UiY(1) + 4),
-                Size = new Size(155, 28),
+                Size = new Size(140, 28),
                 DropDownStyle = ComboBoxStyle.DropDownList,
                 BackColor = Color.FromArgb(38, 42, 50),
                 ForeColor = Color.White,
@@ -242,15 +242,15 @@ namespace PMKUnlocker
             cmbAdbReboot.Items.AddRange(new object[] { "Reboot System", "Reboot Recovery", "Reboot Bootloader", "Reboot EDL (Qualcomm)", "Reboot Safe Mode", "Power Off" });
             cmbAdbReboot.SelectedIndex = 0;
 
-            btnAdbRebootExecute = Create3DButton("⚡ Execute Reboot", UiX(0) + 340, UiY(1), UiBtnW, UiBtnH, ButtonTheme.Orange);
+            btnAdbRebootExecute = Create3DButton("⚡ Execute Reboot", UiX(0) + 340, UiY(1), UiFitW, UiFitH, ButtonTheme.Orange);
             btnAdbRebootExecute.Click += BtnAdbRebootExecute_Click;
 
 
 // --- 2. FASTBOOT TAB ---
-            btnFbInfo = Create3DButton("🔍 Read Fastboot", UiX(0), UiY(0), UiBtnW, UiBtnH, ButtonTheme.Cyan);
+            btnFbInfo = Create3DButton("🔍 Read Fastboot", UiX(0), UiY(0), UiFitW, UiFitH, ButtonTheme.Cyan);
             btnFbInfo.Click += BtnFbInfo_Click;
 
-            btnFbArb = Create3DButton("🛡 Check ARB", UiX(1), UiY(0), UiBtnW, UiBtnH, ButtonTheme.Purple);
+            btnFbArb = Create3DButton("🛡 Check ARB", UiX(1), UiY(0), UiFitW, UiFitH, ButtonTheme.Purple);
             btnFbArb.Click += async (s, e) =>
             {
                 if (!await FastbootReadyAsync("Fastboot ARB"))
@@ -261,38 +261,38 @@ namespace PMKUnlocker
                 await ShowFastbootVarsAsync("getvar anti", "Fastboot ARB");
             };
 
-            btnFbFlash = Create3DButton("⚡ Flash .img", UiX(2), UiY(0), UiBtnW, UiBtnH, ButtonTheme.Green);
+            btnFbFlash = Create3DButton("⚡ Flash .img", UiX(2), UiY(0), UiFitW, UiFitH, ButtonTheme.Green);
             btnFbFlash.Click += BtnFbFlash_Click;
 
-            btnFbBootTemp = Create3DButton("🚀 Boot Temp", UiX(3), UiY(0), UiBtnW, UiBtnH, ButtonTheme.Purple);
+            btnFbBootTemp = Create3DButton("🚀 Boot Temp", UiX(3), UiY(0), UiFitW, UiFitH, ButtonTheme.Purple);
             btnFbBootTemp.Click += BtnFbBootTemp_Click;
 
             // Bootloader unlocked ဖုန်းအတွက် FRP Remove — fastboot erase frp (data မကျ)
-            btnFbFrp = Create3DButton("🔓 Remove FRP", UiX(4), UiY(0), UiBtnW, UiBtnH, ButtonTheme.Red);
+            btnFbFrp = Create3DButton("🔓 Remove FRP", UiX(4), UiY(0), UiFitW, UiFitH, ButtonTheme.Red);
             btnFbFrp.Click += BtnFbFrp_Click;
             if (toolTipMain != null)
                 Tip(btnFbFrp, "Bootloader unlocked (unlocked: yes) ဖုန်းအတွက် — fastboot erase frp နဲ့ Google account (FRP) ကို ရှင်းတယ်။ userdata မကျပါ။");
 
-            btnFbRebootSystem = Create3DButton("🔄 Reboot System", UiX(0), UiY(1), UiBtnW, UiBtnH, ButtonTheme.Green);
+            btnFbRebootSystem = Create3DButton("🔄 Reboot System", UiX(0), UiY(1), UiFitW, UiFitH, ButtonTheme.Green);
             btnFbRebootSystem.Click += async (s, e) => { await ExecuteCommandCleanAsync("fastboot.exe", "reboot", "Reboot System"); };
 
-            btnFbRebootRecovery = Create3DButton("🔄 Reboot Recovery", UiX(1), UiY(1), UiBtnW, UiBtnH, ButtonTheme.Orange);
+            btnFbRebootRecovery = Create3DButton("🔄 Reboot Recovery", UiX(1), UiY(1), UiFitW, UiFitH, ButtonTheme.Orange);
             btnFbRebootRecovery.Click += async (s, e) => { await ExecuteCommandCleanAsync("fastboot.exe", "reboot recovery", "Reboot Recovery"); };
 
-            btnFbRebootEdl = Create3DButton("⚡ Reboot EDL", UiX(2), UiY(1), UiBtnW, UiBtnH, ButtonTheme.Orange);
+            btnFbRebootEdl = Create3DButton("⚡ Reboot EDL", UiX(2), UiY(1), UiFitW, UiFitH, ButtonTheme.Orange);
             btnFbRebootEdl.Click += async (s, e) => { await ExecuteCommandCleanAsync("fastboot.exe", "oem edl", "Reboot EDL"); };
 
-            btnFbErase = Create3DButton("🗑 Erase Userdata", UiX(3), UiY(1), UiBtnW, UiBtnH, ButtonTheme.Red);
+            btnFbErase = Create3DButton("🗑 Erase Userdata", UiX(3), UiY(1), UiFitW, UiFitH, ButtonTheme.Red);
             btnFbErase.Click += BtnFbErase_Click;
 
             // Current slot တစ်ချက်ချင်း toggle — A ဆို B, B ဆို A (set_active)
-            btnFbSwitchSlot = Create3DButton("🔁 Switch Slot (A⇄B)", UiX(4), UiY(1), UiBtnW, UiBtnH, ButtonTheme.Cyan);
+            btnFbSwitchSlot = Create3DButton("🔁 Switch Slot (A⇄B)", UiX(4), UiY(1), UiFitW, UiFitH, ButtonTheme.Cyan);
             btnFbSwitchSlot.Click += BtnFbSwitchSlot_Click;
             if (toolTipMain != null)
                 Tip(btnFbSwitchSlot, "Current slot ဖတ်ပြီး A↔B တစ်ချက်ချင်း ပြောင်းပေးတယ် (getvar current-slot + set_active).");
 
             // ROOT ရှိတဲ့ ဖုန်းအတွက် FRP Reset — su နဲ့ accounts/policies ဖျက်ပြီး frp partition ကို သုညဖြည့်
-            btnAdbFrpRoot = Create3DButton("🔓 FRP Reset (ROOT)", 0, 0, UiBtnW, UiBtnH, ButtonTheme.Red);
+            btnAdbFrpRoot = Create3DButton("🔓 FRP Reset (ROOT)", 0, 0, UiFitW, UiFitH, ButtonTheme.Red);
             btnAdbFrpRoot.Click += async (s3, e3) =>
             {
                 string dv = await ExecuteCommandQuickAsync("adb.exe", "devices");
@@ -384,7 +384,7 @@ namespace PMKUnlocker
 
             // ADB + Fastboot ပေါင်း tab — ခလုတ်အားလုံး ဖန်တီးပြီးမှ group တွေ တည်ဆောက်တယ်
             // ADB FRP — USB debugging ရနိုင်တဲ့ ဘယ်ဖုန်းမဆို (brand မရွေး)
-            btnAdbFrp = Create3DButton("🔓 FRP Reset", 0, 0, UiBtnW, UiBtnH, ButtonTheme.Red);
+            btnAdbFrp = Create3DButton("🔓 FRP Reset", 0, 0, UiFitW, UiFitH, ButtonTheme.Red);
             btnAdbFrp.Click += async (s2, e2) =>
             {
                 string dv = await ExecuteCommandQuickAsync("adb.exe", "devices");
@@ -401,45 +401,47 @@ namespace PMKUnlocker
             };
 
             // Xiaomi Sideload Info — Mi Assistant mode ကနေ info ဖတ် (MiAssistantTool ရဲ့ mi getdevices/getcodebase/…) ကို ခလုတ်တစ်ခုတည်းနဲ့
-        btnAdbMiSideload = Create3DButton("📲 Sideload Info", UiX(0), UiY(1), UiBtnW, UiBtnH, ButtonTheme.Purple);
+        btnAdbMiSideload = Create3DButton("📲 Sideload Info", UiX(0), UiY(1), UiFitW, UiFitH, ButtonTheme.Purple);
         btnAdbMiSideload.Click += BtnXiaomiSideloadInfo_Click;
 
-        Panel grpAdbInfo = CreateGroupPanel("ADB · INFO", UiX(0), UiY(0), 3, btnAdbInfo, btnAdbBatteryInfo, btnAdbPartitions, btnAdbMiSideload);
-            Panel grpAdbApps = CreateGroupPanel("ADB · APPS", UiX(0) + 360, UiY(0), 3, btnAdbListApps, btnAdbInstallApk, btnAdbScreenshot);
+        // ADB tab content နေရာက 163 px သာ ရလို့ group တွေကို y=9 / y=103 မှာ ထားတယ်
+        // (row1 90 + gap 4 + row2 58 = 161 ≤ 163 — အောက်ဆုံးတန်း မဖြတ်ခံရ)
+        Panel grpAdbInfo = CreateGroupPanel("ADB · INFO", UiX(0), 9, 2, btnAdbInfo, btnAdbBatteryInfo, btnAdbPartitions, btnAdbMiSideload);
+            Panel grpAdbApps = CreateGroupPanel("ADB · APPS", UiNextX(UiX(0), 2), 9, 3, btnAdbListApps, btnAdbInstallApk, btnAdbScreenshot);
             // FRP Reset ကို "Install APK" ရဲ့ အောက်မှာ ထည့်တယ် (APPS group ရဲ့ ဒုတိယ row)
-            grpAdbApps.Height = 104;                                  // row ၂ ခု (Install APK အောက် တစ်တန်း)
+            grpAdbApps.Height = 90;                                   // row ၂ ခု (Install APK အောက် တစ်တန်း)
             grpAdbApps.Controls.Add(btnAdbFrp);
-            btnAdbFrp.Location = new Point(10 + UiColStep, 26 + UiRowStep);            // Install APK အောက်
+            btnAdbFrp.Location = new Point(10 + UiFitStep, 24 + 32);            // Install APK အောက်
             grpAdbApps.Controls.Add(btnAdbFrpRoot);
-            btnAdbFrpRoot.Location = new Point(10 + 2 * UiColStep, 26 + UiRowStep);    // Screenshot အောက်
+            btnAdbFrpRoot.Location = new Point(10 + 2 * UiFitStep, 24 + 32);    // Screenshot အောက်
 
             // Pattern/PIN remove + Factory Reset — REBOOT ဘေး (tab ညာဘက်အဆုံးထိ cut မဖြစ်အောင်)
-            btnAdbRemoveLock = Create3DButton("🔑 Remove Lock", 0, 0, UiBtnW, UiBtnH, ButtonTheme.Orange);
+            btnAdbRemoveLock = Create3DButton("🔑 Remove Lock", 0, 0, UiFitW, UiFitH, ButtonTheme.Orange);
             btnAdbRemoveLock.Click += BtnAdbRemoveLock_Click;
-            btnAdbFactoryReset = Create3DButton("🗑 Factory Reset", 0, 0, UiBtnW, UiBtnH, ButtonTheme.Red);
+            btnAdbFactoryReset = Create3DButton("🗑 Factory Reset", 0, 0, UiFitW, UiFitH, ButtonTheme.Red);
             btnAdbFactoryReset.Click += BtnAdbFactoryReset_Click;
 
             // Android Temp Root — ADB → su / kernel exploit temp root (brand မရွေး) ရယူပြီး ရပ်
             // LOCK group 3-col က tab ညာဘက် cut ဖြစ် — APPS row2 col0 (FRP ဘေး) ထဲ ထည့်
-            btnXiaomiTempRootFrp = Create3DButton("📱 Android Temp Root", 0, 0, UiBtnW, UiBtnH, ButtonTheme.Purple);
+            btnXiaomiTempRootFrp = Create3DButton("📱 Temp Root (ADB)", 0, 0, UiFitW, UiFitH, ButtonTheme.Purple);
             btnXiaomiTempRootFrp.Click += BtnXiaomiTempRootFrp_Click;
             Tip(btnXiaomiTempRootFrp,
                 "Android ဖုန်း အားလုံးအတွက် — ADB → su temp root / kernel exploit (exploits\\manifest.json) ရယူပြီး ရပ်မယ် — FRP ကို FRP Reset (ROOT) နဲ့ ဆက်မယ်။");
             grpAdbApps.Controls.Add(btnXiaomiTempRootFrp);
-            btnXiaomiTempRootFrp.Location = new Point(10, 26 + UiRowStep);             // FRP Reset ဘေး (col0 row2)
+            btnXiaomiTempRootFrp.Location = new Point(10, 24 + 32);             // FRP Reset ဘေး (col0 row2)
 
-            Panel grpAdbLock = CreateGroupPanel("ADB · LOCK / RESET", 540, UiY(3), 2,
+            Panel grpAdbLock = CreateGroupPanel("ADB · LOCK / RESET", UiNextX(UiX(0), 3), 103, 2,
                 btnAdbRemoveLock, btnAdbFactoryReset);
 
             Panel grpFbInfo = CreateGroupPanel("FASTBOOT · INFO / FLASH / FRP", UiX(0), UiY(0), 5, btnFbInfo, btnFbArb, btnFbFlash, btnFbBootTemp, btnFbFrp);
             Panel grpFbOps = CreateGroupPanel("FASTBOOT · UNLOCK & REBOOT", UiX(0), UiY(2), 5, btnFbErase, btnFbRebootSystem, btnFbRebootRecovery, btnFbRebootEdl, btnFbSwitchSlot);
-            Panel grpAdbReboot = CreateGroupPanel("ADB · REBOOT", UiX(0), UiY(3), 3, lblAdbReboot, cmbAdbReboot, btnAdbRebootExecute);
+            Panel grpAdbReboot = CreateGroupPanel("ADB · REBOOT", UiX(0), 103, 3, lblAdbReboot, cmbAdbReboot, btnAdbRebootExecute);
 
             // --- MI FLASH · Xiaomi fastboot (MST style, flash_all.bat) ---
             grpMiFlash = new Panel
             {
                 Location = new Point(UiX(0), UiY(4)),
-                Size = new Size(840, 500),
+                Size = new Size(840, 440),
                 BackColor = Color.FromArgb(23, 26, 32),
                 Tag = "grp"
             };
@@ -454,7 +456,7 @@ namespace PMKUnlocker
                 Tag = "accent"
             });
 
-            btnMiRomFolder = Create3DButton("📄 flash_all.bat", 0, 0, 150, UiBtnH, ButtonTheme.Cyan);
+            btnMiRomFolder = Create3DButton("📄 flash_all.bat", 0, 0, 150, UiFitH, ButtonTheme.Cyan);
             btnMiRomFolder.Click += BtnMiRomFolder_Click;
             btnMiRomFolder.Location = new Point(10, 26);
             grpMiFlash.Controls.Add(btnMiRomFolder);
@@ -492,7 +494,7 @@ namespace PMKUnlocker
             };
             grpMiFlash.Controls.Add(chkMiAutoReboot);
 
-            btnMiFlashGo = Create3DButton("⚡ FLASH", 0, 0, 115, UiBtnH, ButtonTheme.Green);
+            btnMiFlashGo = Create3DButton("⚡ FLASH", 0, 0, 115, UiFitH, ButtonTheme.Green);
             btnMiFlashGo.Click += BtnMiFlash_Click;
             btnMiFlashGo.Location = new Point(715, 26);
             grpMiFlash.Controls.Add(btnMiFlashGo);
@@ -500,7 +502,7 @@ namespace PMKUnlocker
             dgvMiParts = new DataGridView
             {
                 Location = new Point(10, 68),
-                Size = new Size(820, 422),
+                Size = new Size(820, 362),
                 BackColor = Color.FromArgb(30, 33, 40),
                 ForeColor = Color.FromArgb(220, 226, 236),
                 BackgroundColor = Color.FromArgb(30, 33, 40),
@@ -666,27 +668,27 @@ namespace PMKUnlocker
             dgvPartitions.Columns["colOffset"].ReadOnly = true;
 
 // --- 5. QUALCOMM TAB (EDL 9008 — native Sahara/firehose, fh_loader for firmware) ---
-            btnQcReadInfo = Create3DButton("🔍 Read Info / GPT", UiX(0), UiY(0), UiBtnW, UiBtnH, ButtonTheme.Cyan);
+            btnQcReadInfo = Create3DButton("🔍 Read Info / GPT", UiX(0), UiY(0), UiFitW, UiFitH, ButtonTheme.Cyan);
             btnQcReadInfo.Click += BtnQcReadInfo_Click;
             if (toolTipMain != null)
                 Tip(btnQcReadInfo, "Qualcomm: edl.py printgpt — read device info + partition map.");
 
-            btnQcFullBackup = Create3DButton("💾 Full Backup", UiX(2), UiY(0), UiBtnW, UiBtnH, ButtonTheme.Orange);
+            btnQcFullBackup = Create3DButton("💾 Full Backup", UiX(2), UiY(0), UiFitW, UiFitH, ButtonTheme.Orange);
             btnQcFullBackup.Click += BtnQcFullBackup_Click;
 
-            btnQcEfsBackup = Create3DButton("📂 EFS Backup", UiX(3), UiY(0), UiBtnW, UiBtnH, ButtonTheme.Cyan);
+            btnQcEfsBackup = Create3DButton("📂 EFS Backup", UiX(3), UiY(0), UiFitW, UiFitH, ButtonTheme.Cyan);
             btnQcEfsBackup.Click += BtnQcEfsBackup_Click;
 
-            btnQcSaveGpt = Create3DButton("📋 Save GPT + XML", UiX(1), UiY(0), UiBtnW, UiBtnH, ButtonTheme.Purple);
+            btnQcSaveGpt = Create3DButton("📋 Save GPT + XML", UiX(1), UiY(0), UiFitW, UiFitH, ButtonTheme.Purple);
             btnQcSaveGpt.Click += BtnQcSaveGpt_Click;
 
-            btnQcFrpRemove = Create3DButton("🔓 FRP Remove", UiX(3), UiY(0), UiBtnW, UiBtnH, ButtonTheme.Red);
+            btnQcFrpRemove = Create3DButton("🔓 FRP Remove", UiX(3), UiY(0), UiFitW, UiFitH, ButtonTheme.Red);
             btnQcFrpRemove.Click += BtnQcFrpRemove_Click;
 
-            btnQcUserlockReset = Create3DButton("🔑 Userlock Reset", UiX(3), UiY(1), UiBtnW, UiBtnH, ButtonTheme.Orange);
+            btnQcUserlockReset = Create3DButton("🔑 Userlock Reset", UiX(3), UiY(1), UiFitW, UiFitH, ButtonTheme.Orange);
             btnQcUserlockReset.Click += BtnQcUserlockReset_Click;
 
-            btnQcReset = Create3DButton("🔄 Reset Device", UiX(0), UiY(1), UiBtnW, UiBtnH, ButtonTheme.Green);
+            btnQcReset = Create3DButton("🔄 Reset Device", UiX(0), UiY(1), UiFitW, UiFitH, ButtonTheme.Green);
             btnQcReset.Click += BtnQcReset_Click;
 
             // Firmware flash panel (fh_loader) — title label ဖယ် (user request)
@@ -753,7 +755,7 @@ namespace PMKUnlocker
             Panel grpQcUnlock = CreateGroupPanel("UNLOCK", UiX(0), UiY(0), 2, btnQcFrpRemove, btnQcUserlockReset);
 
             // RESTORE — backup folder (rl dump / EFS dump) ထဲက <partition>.bin တွေကို ပြန်ရေး
-            btnQcRestoreBackup = Create3DButton("♻ Restore Backup", 0, 0, UiBtnW, UiBtnH, ButtonTheme.Green);
+            btnQcRestoreBackup = Create3DButton("♻ Restore Backup", 0, 0, UiFitW, UiFitH, ButtonTheme.Green);
             btnQcRestoreBackup.Click += BtnQcRestoreBackup_Click;
             if (toolTipMain != null)
                 Tip(btnQcRestoreBackup,
@@ -762,7 +764,7 @@ namespace PMKUnlocker
                     "ဖုန်းပိုင်ရှင် ခွင့်ပြုချက် ရှိမှ လုပ်ပါ။");
 
             // EFS Restore (IMEI repair) — EFS backup folder ထဲက persist/modemst1/modemst2/fsg/fsc ကို ပြန်ရေး
-            btnQcEfsRestore = Create3DButton("♻ EFS Restore (IMEI)", 0, 0, UiBtnW, UiBtnH, ButtonTheme.Green);
+            btnQcEfsRestore = Create3DButton("♻ EFS Restore (IMEI)", 0, 0, UiFitW, UiFitH, ButtonTheme.Green);
             btnQcEfsRestore.Click += BtnQcEfsRestore_Click;
             if (toolTipMain != null)
                 Tip(btnQcEfsRestore,
@@ -771,7 +773,7 @@ namespace PMKUnlocker
                     "ဒီ backup က ဒီဖုန်းနဲ့ မကိုက်ရင် brick ဖြစ်နိုင်လို့ ဖုန်းပိုင်ရှင်ခွင့်ပြုချက်နဲ့ပဲ လုပ်ပါ။");
 
             // IMEI Read (EFS) — EFS backup ဖိုင်တွေထဲက IMEI ကို heuristic scan
-            btnQcImeiReadEfs = Create3DButton("📱 IMEI Read (EFS)", 0, 0, UiBtnW, UiBtnH, ButtonTheme.Cyan);
+            btnQcImeiReadEfs = Create3DButton("📱 IMEI Read (EFS)", 0, 0, UiFitW, UiFitH, ButtonTheme.Cyan);
             btnQcImeiReadEfs.Click += BtnQcImeiReadEfs_Click;
             if (toolTipMain != null)
                 Tip(btnQcImeiReadEfs,
@@ -886,40 +888,40 @@ namespace PMKUnlocker
             FitQcModesToPage();
 
             // --- 6. SAMSUNG TAB (adb / fastboot) ---
-            btnSamInfo = Create3DButton("ℹ️ Read Info", UiX(0), UiY(0), UiBtnW, UiBtnH, ButtonTheme.Cyan);
+            btnSamInfo = Create3DButton("ℹ️ Read Info", UiX(0), UiY(0), UiFitW, UiFitH, ButtonTheme.Cyan);
             btnSamInfo.Click += async (s, e) => await RunBrandInfoAsync("Samsung");
 
-            btnSamFrp = Create3DButton("🔓 FRP Reset", UiX(1), UiY(0), UiBtnW, UiBtnH, ButtonTheme.Red);
+            btnSamFrp = Create3DButton("🔓 FRP Reset", UiX(1), UiY(0), UiFitW, UiFitH, ButtonTheme.Red);
             btnSamFrp.Click += BtnSamFrp_Click;
 
-            btnSamKnox = Create3DButton("🛡️ KG / Knox Status", UiX(2), UiY(0), UiBtnW, UiBtnH, ButtonTheme.Green);
+            btnSamKnox = Create3DButton("🛡️ KG / Knox Status", UiX(2), UiY(0), UiFitW, UiFitH, ButtonTheme.Green);
             btnSamKnox.Click += async (s, e) => await RunKnoxStatusAsync();
 
-            btnSamDownload = Create3DButton("⬇️ Reboot Download", UiX(0), UiY(1), UiBtnW, UiBtnH, ButtonTheme.Orange);
+            btnSamDownload = Create3DButton("⬇️ Reboot Download", UiX(0), UiY(1), UiFitW, UiFitH, ButtonTheme.Orange);
             btnSamDownload.Click += async (s, e) => await ExecuteCommandCleanAsync("adb.exe", "reboot download", "Samsung - Reboot to Download Mode");
 
-            btnSamReboot = Create3DButton("🔄 Reboot System", UiX(1), UiY(1), UiBtnW, UiBtnH, ButtonTheme.Green);
+            btnSamReboot = Create3DButton("🔄 Reboot System", UiX(1), UiY(1), UiFitW, UiFitH, ButtonTheme.Green);
             btnSamReboot.Click += async (s, e) => await ExecuteCommandCleanAsync("adb.exe", "reboot", "Samsung - Reboot System");
 
-            btnSamSideload = Create3DButton("📦 Sideload ZIP", UiX(2), UiY(1), UiBtnW, UiBtnH, ButtonTheme.Purple);
+            btnSamSideload = Create3DButton("📦 Sideload ZIP", UiX(2), UiY(1), UiFitW, UiFitH, ButtonTheme.Purple);
             btnSamSideload.Click += BtnSamSideload_Click;
 
             // MTP mode — USB debugging မဖွင့်ရသေး (File Transfer) အခြေအနေမှာ info/FRP
-            btnSamMtpInfo = Create3DButton("📱 MTP Read Info", UiX(0), UiY(0), UiBtnW, UiBtnH, ButtonTheme.Cyan);
+            btnSamMtpInfo = Create3DButton("📱 MTP Read Info", UiX(0), UiY(0), UiFitW, UiFitH, ButtonTheme.Cyan);
             btnSamMtpInfo.Click += async (s, e) => await RunSamsungMtpInfoAsync();
 
-            btnSamMtpFrp = Create3DButton("🔓 MTP FRP", UiX(1), UiY(0), UiBtnW, UiBtnH, ButtonTheme.Red);
+            btnSamMtpFrp = Create3DButton("🔓 MTP FRP", UiX(1), UiY(0), UiFitW, UiFitH, ButtonTheme.Red);
             btnSamMtpFrp.Click += async (s, e) => await RunSamsungMtpFrpAsync();
 
-            btnSamMtpFactoryReset = Create3DButton("🗑 Factory Reset", UiX(0), UiY(1), UiBtnW, UiBtnH, ButtonTheme.Red);
+            btnSamMtpFactoryReset = Create3DButton("🗑 Factory Reset", UiX(0), UiY(1), UiFitW, UiFitH, ButtonTheme.Red);
             btnSamMtpFactoryReset.Click += async (s, e) => await RunSamsungMtpFactoryResetAsync();
 
             // Download (Odin) mode — ADB/MTP မဟုတ်ဘဲ heimdall + USB က info ဖတ်
-            btnSamDlInfo = Create3DButton("⬇️ Download Info", UiX(0), UiY(0), UiBtnW, UiBtnH, ButtonTheme.Cyan);
+            btnSamDlInfo = Create3DButton("⬇️ Download Info", UiX(0), UiY(0), UiFitW, UiFitH, ButtonTheme.Cyan);
             btnSamDlInfo.Click += async (s, e) => await RunSamsungDownloadInfoAsync();
 
             // SoftBrick Fix — Odin protocol flash-count reset (0x64/0x01); firmware reflash မလို
-            btnSamSoftBrick = Create3DButton("🧱 SoftBrick Fix", UiX(1), UiY(0), UiBtnW, UiBtnH, ButtonTheme.Orange);
+            btnSamSoftBrick = Create3DButton("🧱 SoftBrick Fix", UiX(1), UiY(0), UiFitW, UiFitH, ButtonTheme.Orange);
             btnSamSoftBrick.Click += async (s, e) => await RunSamsungSoftBrickAsync();
             if (toolTipMain != null)
                 Tip(btnSamSoftBrick,
@@ -978,19 +980,19 @@ namespace PMKUnlocker
             btnSamDownloadPit.Click += BtnSamDownloadPit_Click;
 
             Panel grpSamInfo = CreateGroupPanel("INFO (ADB)", UiX(0), UiY(0), 2, btnSamInfo, btnSamKnox);
-            Panel grpSamUnlock = CreateGroupPanel("UNLOCK (ADB)", UiX(0) + 360, UiY(0), 1, btnSamFrp);
-            Panel grpSamMtp = CreateGroupPanel("MTP (NO ADB)", UiX(0) + 540, UiY(0), 2, btnSamMtpInfo, btnSamMtpFrp, btnSamMtpFactoryReset);
+            Panel grpSamUnlock = CreateGroupPanel("UNLOCK (ADB)", UiNextX(UiX(0), 2), UiY(0), 1, btnSamFrp);
+            Panel grpSamMtp = CreateGroupPanel("MTP (NO ADB)", UiNextX(UiNextX(UiX(0), 2), 1), UiY(0), 2, btnSamMtpInfo, btnSamMtpFrp, btnSamMtpFactoryReset);
             Panel grpSamReboot = CreateGroupPanel("REBOOT", UiX(0), UiY(2), 3, btnSamDownload, btnSamReboot, btnSamSideload);
             // MTP group 2-row (h=115) ကြောင့် DL group ကို UiY(3) ရွှေ့ — overlap မဖြစ်အောင်
             // cols=2 → Info + SoftBrick Fix (same row, MTP group width 345)
-            Panel grpSamDl = CreateGroupPanel("DOWNLOAD MODE", UiX(0) + 540, UiY(3), 2, btnSamDlInfo, btnSamSoftBrick);
+            Panel grpSamDl = CreateGroupPanel("DOWNLOAD MODE", UiNextX(UiNextX(UiX(0), 2), 1), UiY(3), 2, btnSamDlInfo, btnSamSoftBrick);
 
             // EFS / NV backup + restore (ADB root) — heimdall က download-mode ဖတ်လို့မရလို့
             // efs/modem/persist/param ကို su + dd နဲ့ ဖတ်/ရေးတယ်
-            btnSamEfsBackup = Create3DButton("💾 EFS Backup", 0, 0, UiBtnW, UiBtnH, ButtonTheme.Cyan);
+            btnSamEfsBackup = Create3DButton("💾 EFS Backup", 0, 0, UiFitW, UiFitH, ButtonTheme.Cyan);
             btnSamEfsBackup.Click += BtnSamEfsBackup_Click;
             Tip(btnSamEfsBackup, "ADB + root: efs / modem / persist / param partitions ကို .bin အဖြစ် dump (IMEI/NV backup).");
-            btnSamEfsRestore = Create3DButton("♻ EFS Restore", 0, 0, UiBtnW, UiBtnH, ButtonTheme.Orange);
+            btnSamEfsRestore = Create3DButton("♻ EFS Restore", 0, 0, UiFitW, UiFitH, ButtonTheme.Orange);
             btnSamEfsRestore.Click += BtnSamEfsRestore_Click;
             Tip(btnSamEfsRestore, "ADB + root: backup folder ထဲက efs/modem/persist/param .bin တွေကို ပြန်ရေး (size တိုက်စစ်ပြီးမှ).");
             Panel grpSamEfs = CreateGroupPanel("EFS BACKUP / RESTORE (ADB ROOT)", UiX(0), UiY(4), 2, btnSamEfsBackup, btnSamEfsRestore);
@@ -1007,16 +1009,16 @@ namespace PMKUnlocker
     chkSamBackupPit, chkSamAutoReboot
 });
             // --- 7. SPREADTRUM / UNISOC TAB (adb / fastboot) ---
-            btnSpdInfo = Create3DButton("ℹ️ Read Info", UiX(0), UiY(0), UiBtnW, UiBtnH, ButtonTheme.Cyan);
+            btnSpdInfo = Create3DButton("ℹ️ Read Info", UiX(0), UiY(0), UiFitW, UiFitH, ButtonTheme.Cyan);
             btnSpdInfo.Click += async (s, e) => await RunBrandInfoAsync("Spreadtrum / Unisoc");
 
-            btnSpdFrp = Create3DButton("🔓 FRP Reset", UiX(1), UiY(0), UiBtnW, UiBtnH, ButtonTheme.Red);
+            btnSpdFrp = Create3DButton("🔓 FRP Reset", UiX(1), UiY(0), UiFitW, UiFitH, ButtonTheme.Red);
             btnSpdFrp.Click += BtnSpdFrp_Click;
 
-            btnSpdReboot = Create3DButton("🔄 Reboot System", UiX(2), UiY(0), UiBtnW, UiBtnH, ButtonTheme.Green);
+            btnSpdReboot = Create3DButton("🔄 Reboot System", UiX(2), UiY(0), UiFitW, UiFitH, ButtonTheme.Green);
             btnSpdReboot.Click += async (s, e) => await ExecuteCommandCleanAsync("adb.exe", "reboot", "Spreadtrum - Reboot System");
 
-            btnSpdFastboot = Create3DButton("⚡ Reboot Fastboot", UiX(3), UiY(0), UiBtnW, UiBtnH, ButtonTheme.Orange);
+            btnSpdFastboot = Create3DButton("⚡ Reboot Fastboot", UiX(3), UiY(0), UiFitW, UiFitH, ButtonTheme.Orange);
             btnSpdFastboot.Click += async (s, e) => await ExecuteCommandCleanAsync("adb.exe", "reboot bootloader", "Spreadtrum - Reboot to Fastboot");
 
             Label lblSpdHint = new Label
@@ -1046,32 +1048,32 @@ namespace PMKUnlocker
             btnSpdDirectFlash.Click += BtnSpdDirectFlash_Click;
 
             // SPD FDL partition ops (spd_dump direct) — Read GPT / Read / Write / Erase
-            btnSpdReadGpt = Create3DButton("🗺️ Read GPT", UiX(0), UiY(4), UiBtnW, UiBtnH, ButtonTheme.Cyan);
+            btnSpdReadGpt = Create3DButton("🗺️ Read GPT", UiX(0), UiY(4), UiFitW, UiFitH, ButtonTheme.Cyan);
             btnSpdReadGpt.Click += BtnSpdReadGpt_Click;
 
-            btnSpdReadPart = Create3DButton("⬇️ Read Part", UiX(1), UiY(4), UiBtnW, UiBtnH, ButtonTheme.Green);
+            btnSpdReadPart = Create3DButton("⬇️ Read Part", UiX(1), UiY(4), UiFitW, UiFitH, ButtonTheme.Green);
             btnSpdReadPart.Click += BtnSpdReadPart_Click;
 
-            btnSpdWritePart = Create3DButton("⬆️ Write Part", UiX(2), UiY(4), UiBtnW, UiBtnH, ButtonTheme.Green);
+            btnSpdWritePart = Create3DButton("⬆️ Write Part", UiX(2), UiY(4), UiFitW, UiFitH, ButtonTheme.Green);
             btnSpdWritePart.Click += BtnSpdWritePart_Click;
 
-            btnSpdErasePart = Create3DButton("🗑️ Erase Part", UiX(3), UiY(4), UiBtnW, UiBtnH, ButtonTheme.Red);
+            btnSpdErasePart = Create3DButton("🗑️ Erase Part", UiX(3), UiY(4), UiFitW, UiFitH, ButtonTheme.Red);
             btnSpdErasePart.Click += BtnSpdErasePart_Click;
 
             // UNLOCK (Diag) — spd_dump diag channel (Channel9) ကနေ FDL erase။
             // EFT/ResearchDownload "Diag mode" လိုပဲ — persist/frp = FRP၊ userdata = userlock
-            btnSpdDiagFrp = Create3DButton("🔐 FRP (Diag)", UiX(0) + 510, UiY(2) + 69, UiBtnW, UiBtnH, ButtonTheme.Red);
+            btnSpdDiagFrp = Create3DButton("🔐 FRP (Diag)", UiX(0) + 510, UiY(2) + 69, UiFitW, UiFitH, ButtonTheme.Red);
             btnSpdDiagFrp.Click += BtnSpdDiagFrp_Click;
 
-            btnSpdDiagUserlock = Create3DButton("🔒 Userlock+FRP", UiX(0) + 675, UiY(2) + 69, UiBtnW, UiBtnH, ButtonTheme.Orange);
+            btnSpdDiagUserlock = Create3DButton("🔒 Userlock+FRP", UiX(0) + 675, UiY(2) + 69, UiFitW, UiFitH, ButtonTheme.Orange);
             btnSpdDiagUserlock.Click += BtnSpdDiagUserlock_Click;
 
             // row0 — ၃ group ကို အညီအမျှ ခွဲ (gap 100/100) — ညာဘက် pocket 135px ပပျောက်
             Panel grpSpdInfo = CreateGroupPanel("INFO", UiX(0), UiY(0), 1, btnSpdInfo);
-            Panel grpSpdUnlock = CreateGroupPanel("UNLOCK", UiX(0) + 270, UiY(0), 1, btnSpdFrp);
-            Panel grpSpdReboot = CreateGroupPanel("REBOOT", UiX(0) + 540, UiY(0), 2, btnSpdReboot, btnSpdFastboot);
+            Panel grpSpdUnlock = CreateGroupPanel("UNLOCK", UiNextX(UiX(0), 1), UiY(0), 1, btnSpdFrp);
+            Panel grpSpdReboot = CreateGroupPanel("REBOOT", UiNextX(UiNextX(UiX(0), 1), 1), UiY(0), 2, btnSpdReboot, btnSpdFastboot);
             // row4 — Diag ကို REBOOT အောက် column-align (x=555)၊ PARTITIONS 3col နဲ့ တန်းညီ
-            Panel grpSpdDiag = CreateGroupPanel("UNLOCK (Diag)", UiX(0) + 540, UiY(4), 2, btnSpdDiagFrp, btnSpdDiagUserlock);
+            Panel grpSpdDiag = CreateGroupPanel("UNLOCK (Diag)", UiNextX(UiX(0), 3), UiY(4), 2, btnSpdDiagFrp, btnSpdDiagUserlock);
             Panel grpSpdPart = CreateGroupPanel("PARTITIONS (spd_dump)", UiX(0), UiY(4), 3,
                                                 btnSpdReadGpt, btnSpdReadPart, btnSpdWritePart, btnSpdErasePart);
 
@@ -1088,7 +1090,7 @@ namespace PMKUnlocker
 
             // --- 8. HISILICON (HUAWEI / HONOR) TAB — PotatoNV core နဲ့ Kirin unlock ---
             // Row 1: Kirin model + COM port (testpoint mode) + START
-            btnHisiStartUnlock = Create3DButton("🔓 START UNLOCK", UiX(0), UiY(0), UiBtnW, UiBtnH, ButtonTheme.Red);
+            btnHisiStartUnlock = Create3DButton("🔓 START UNLOCK", UiX(0), UiY(0), UiFitW, UiFitH, ButtonTheme.Red);
             btnHisiStartUnlock.Click += BtnHisiStartUnlock_Click;
 
             Label lblKirin = new Label
@@ -1135,33 +1137,33 @@ namespace PMKUnlocker
             btnHisiRefreshPorts.Click += (s, e) => RefreshHisiPorts();
 
             // Row 2: adb operations
-            btnHisiInfo = Create3DButton("ℹ️ Read Info", UiX(0), UiY(1), UiBtnW, UiBtnH, ButtonTheme.Cyan);
+            btnHisiInfo = Create3DButton("ℹ️ Read Info", UiX(0), UiY(1), UiFitW, UiFitH, ButtonTheme.Cyan);
             btnHisiInfo.Click += async (s, e) => await RunBrandInfoAsync("HiSilicon / Huawei");
 
-            btnHisiFrp = Create3DButton("🔓 FRP Reset", UiX(1), UiY(1), UiBtnW, UiBtnH, ButtonTheme.Red);
+            btnHisiFrp = Create3DButton("🔓 FRP Reset", UiX(1), UiY(1), UiFitW, UiFitH, ButtonTheme.Red);
             btnHisiFrp.Click += BtnHisiFrp_Click;
 
-            btnHisiReboot = Create3DButton("🔄 Reboot System", UiX(2), UiY(1), UiBtnW, UiBtnH, ButtonTheme.Green);
+            btnHisiReboot = Create3DButton("🔄 Reboot System", UiX(2), UiY(1), UiFitW, UiFitH, ButtonTheme.Green);
             btnHisiReboot.Click += async (s, e) => await ExecuteCommandCleanAsync("adb.exe", "reboot", "HiSilicon - Reboot System");
 
-            btnHisiFastboot = Create3DButton("⚡ Reboot Fastboot", UiX(3), UiY(1), UiBtnW, UiBtnH, ButtonTheme.Orange);
+            btnHisiFastboot = Create3DButton("⚡ Reboot Fastboot", UiX(3), UiY(1), UiFitW, UiFitH, ButtonTheme.Orange);
             btnHisiFastboot.Click += async (s, e) => await ExecuteCommandCleanAsync("adb.exe", "reboot bootloader", "HiSilicon - Reboot to Fastboot");
 
             // Row 3: tools
-            btnHisiBootloaders = Create3DButton("📁 Bootloaders", UiX(4), UiY(1), UiBtnW, UiBtnH, ButtonTheme.Orange);
+            btnHisiBootloaders = Create3DButton("📁 Bootloaders", UiX(4), UiY(1), UiFitW, UiFitH, ButtonTheme.Orange);
             btnHisiBootloaders.Click += BtnHisiBootloaders_Click;
 
-            btnHisiOemUnlock = Create3DButton("⚡ OEM Unlock (code)", UiX(5), UiY(1), UiBtnW, UiBtnH, ButtonTheme.Red);
+            btnHisiOemUnlock = Create3DButton("⚡ OEM Unlock (code)", UiX(5), UiY(1), UiFitW, UiFitH, ButtonTheme.Red);
             btnHisiOemUnlock.Click += BtnHisiOemUnlock_Click;
 
             // OPEN HUAWEI 2018 menu-style: install driver pack → enable ADB → uninstall
-            btnHisiInstallDrivers = Create3DButton("📦 Install Drivers", 0, 0, UiBtnW, UiBtnH, ButtonTheme.Green);
+            btnHisiInstallDrivers = Create3DButton("📦 Install Drivers", 0, 0, UiFitW, UiFitH, ButtonTheme.Green);
             btnHisiInstallDrivers.Click += BtnHisiInstallDrivers_Click;
 
-            btnHisiEnableAdb = Create3DButton("🔓 Enable ADB", 0, 0, UiBtnW, UiBtnH, ButtonTheme.Cyan);
+            btnHisiEnableAdb = Create3DButton("🔓 Enable ADB", 0, 0, UiFitW, UiFitH, ButtonTheme.Cyan);
             btnHisiEnableAdb.Click += BtnHisiEnableAdb_Click;
 
-            btnHisiUninstallDrivers = Create3DButton("🗑 Uninstall Drivers", 0, 0, UiBtnW, UiBtnH, ButtonTheme.Orange);
+            btnHisiUninstallDrivers = Create3DButton("🗑 Uninstall Drivers", 0, 0, UiFitW, UiFitH, ButtonTheme.Orange);
             btnHisiUninstallDrivers.Click += BtnHisiUninstallDrivers_Click;
 
             Label lblHisiHint = new Label
@@ -1169,7 +1171,7 @@ namespace PMKUnlocker
                 Text = "Kirin unlock: testpoint short → 'HUAWEI USB COM 1.0' → pick Kirin → START UNLOCK → then OEM Unlock (code).  Kirin 620-960 only.  Drivers first: Install Drivers → Enable ADB → Reboot → FRP Reset.",
                 Location = new Point(UiX(0), UiY(5) + 72 + 4),
                 AutoSize = true,
-                // tab အကျယ်ထက် ကျယ်ရင် ညာဘက် cut — wrap ပြောင်း (TabNeededHeight က အမြင့် ချိန်ပေးတယ်)
+        // ဘယ်ဘက်အစွန်းနှင့် တူညီသော အနားသတ်အတွက် ညာဘက်အုပ်စုကို tab အဆုံးကနေ တွက်သည်
                 MaximumSize = new Size(850, 0),
                 ForeColor = Color.FromArgb(150, 165, 185),
                 Font = new Font("Segoe UI", 8.5f)
@@ -1185,7 +1187,7 @@ namespace PMKUnlocker
             cmbHisiPort.Location = new Point(445, 26);
             btnHisiRefreshPorts.Location = new Point(595, 25);
             Panel grpHisiInfo = CreateGroupPanel("INFO / REBOOT", UiX(0), UiY(3), 3, btnHisiInfo, btnHisiReboot, btnHisiFastboot);
-            Panel grpHisiUnlock2 = CreateGroupPanel("UNLOCK / TOOLS", UiX(0) + 540, UiY(3), 2, btnHisiFrp, btnHisiOemUnlock, btnHisiBootloaders);
+            Panel grpHisiUnlock2 = CreateGroupPanel("UNLOCK / TOOLS", UiNextX(UiX(0), 3), UiY(3), 2, btnHisiFrp, btnHisiOemUnlock, btnHisiBootloaders);
             // OPEN HUAWEI 2018 style: Drivers pack install + ADB enable sequence
             Panel grpHisiDrivers = CreateGroupPanel("DRIVERS / ADB (OPEN HUAWEI)", UiX(0), UiY(5), 3,
                 btnHisiInstallDrivers, btnHisiEnableAdb, btnHisiUninstallDrivers);
@@ -1598,7 +1600,7 @@ namespace PMKUnlocker
             c.Paint += PaintThemePanel;
         }
 
-        // Tab switch မှာ အဖြူပေါ်တတ်တာ (single-buffer erase flicker) ကာ —
+        // ဘယ်ဘက်အစွန်းနှင့် တူညီသော အနားသတ်အတွက် ညာဘက်အုပ်စုကို tab အဆုံးကနေ တွက်သည်
         // WinForms TabControl/TabPage/TableLayoutPanel/SplitContainer က double-buffer မဟုတ်
         private static void SetDoubleBuffered(Control c)
         {
@@ -1917,16 +1919,27 @@ namespace PMKUnlocker
 
 
         // ================= TAB UI GRID =================
-        // Tab တိုင်းရဲ့ ခလုတ်တွေ တစ်ပုံစံတည်း နေရာကျအောင် — button 150x32 (MST density)၊
+        // ဘယ်ဘက်အစွန်းနှင့် တူညီသော အနားသတ်အတွက် ညာဘက်အုပ်စုကို tab အဆုံးကနေ တွက်သည်
         // column step 155 (x = 15, 170, 325, 480, 635, 790)၊ row step 40 (y = 15, 55, 95, 135, 175)
-        private const int UiBtnW = 150;
-        private const int UiBtnH = 32;
+        // 144 = MST density; 6 px ပိန်ထားလို့ ၅ ကော်လံအုပ်စု (15..890) tab (880) ထဲ ဝင်ပြီး ၄ ကော်လံ + ညာအုပ်စု ကွာဟမှု (15) ပါ ဆံ့
+        private const int UiFitW = 144;
+        private const int UiFitH = 32;
         private const int UiColX0 = 15;
-        private const int UiColStep = 155;
+        private const int UiFitStep = 150;
+        // အုပ်စုဘောင်ရဲ့ အပြင်အထွတ် — ဘောင် + ခလုတ်ညာဘက်အနား (MST 5-column tab ကို မကျော်ရ)
+        private const int UiGroupPad = 15;
         private const int UiRowY0 = 15;
         private const int UiRowStep = 40;
-        private static int UiX(int col) { return UiColX0 + col * UiColStep; }
+        // အုပ်စု ၂ ခု ကြား အနည်းဆုံး ကွာဟမှု (border နှစ်ခု ထိကပ်မနေအောင်)
+        private const int UiGroupGap = 15;
+        private static int UiX(int col) { return UiColX0 + col * UiFitStep; }
         private static int UiY(int row) { return UiRowY0 + row * UiRowStep; }
+        // ဘယ်ဘက်အုပ်စု (cols ကော်လံ) ရဲ့ ညာဘက်အစွန်းကနေ ကွာဟမှုနဲ့ ရွှေ့ထားတဲ့ ညာဘက်အုပ်စု အနေအထား
+        // အုပ်စုဘောင် တစ်ခုရဲ့ အကျယ် / နောက်အုပ်စု စတဲ့ x (ဘောင်နှစ်ခု မထိကပ်အောင် ကွာဟမှုပါ)
+        private static int UiGroupW(int cols) { return 10 + (cols - 1) * UiFitStep + UiFitW + UiGroupPad; }
+        private static int UiNextX(int x, int cols) { return x + UiGroupW(cols) + UiGroupGap; }
+        // ဘယ်ဘက်အစွန်းနှင့် တူညီသော အနားသတ်အတွက် ညာဘက်အုပ်စုကို tab အဆုံးကနေ တွက်သည်
+        
 
         public enum ButtonTheme { Cyan, Green, Orange, Red, Purple }
 
@@ -1935,8 +1948,8 @@ namespace PMKUnlocker
         private Panel CreateGroupPanel(string title, int x, int y, int cols, params Control[] children)
         {
             int rows = (children.Length + cols - 1) / cols;
-            int w = cols * UiColStep + 15;
-            int h = 64 + (rows - 1) * UiRowStep;
+            int w = 10 + (cols - 1) * UiFitStep + UiFitW + UiGroupPad;   // 10 + 144 + 6*(cols-1) + 15
+            int h = 26 + rows * 32;          // button 32 + row gap 0 + အပေါ်/အောက် အနား — 1 row = 58၊ 2 row = 90
 
             Panel p = new Panel
             {
@@ -1961,7 +1974,7 @@ namespace PMKUnlocker
             {
                 Control c = children[i];
                 p.Controls.Add(c);
-                c.Location = new Point(10 + (i % cols) * UiColStep, 26 + (i / cols) * UiRowStep);
+                c.Location = new Point(10 + (i % cols) * UiFitStep, 24 + (i / cols) * 32);
             }
             return p;
         }

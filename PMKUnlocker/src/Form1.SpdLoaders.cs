@@ -71,7 +71,9 @@ namespace PMKUnlocker
             {
                 Text = "",
                 Location = new Point(0, 74),
-                AutoSize = true,
+                AutoSize = false,
+                Size = new Size(852, 22),
+                AutoEllipsis = true,
                 ForeColor = Color.LightSteelBlue,
                 Font = new Font("Segoe UI", 9f, FontStyle.Bold)
             };
@@ -170,6 +172,7 @@ namespace PMKUnlocker
                 ? "FDL loader မရှိသေးပါ — Import Folder / Import PAC နှိပ်ပါ  (cache: " + root + ")"
                 : rows.Count + " chip(s) cached — SPD action တွေ PAC မရွေးဘဲ အလုပ်လုပ်ပါမယ်  (cache: " + root + ")";
             lblFdlStatus.ForeColor = rows.Count == 0 ? Color.FromArgb(255, 190, 120) : Color.LightSteelBlue;
+            if (toolTipMain != null) toolTipMain.SetToolTip(lblFdlStatus, lblFdlStatus.Text);   // လမ်းကြောင်း အပြည့် tooltip မှာ
         }
 
         // Folder name or path often carries the chip (SC6531E, ums9230, ...): that names the cache folder,

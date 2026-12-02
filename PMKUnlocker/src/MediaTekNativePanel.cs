@@ -154,27 +154,27 @@ public partial class Form1
         if (toolTipMain != null)
             Tip(chkNativeSimple, "Show only the milestones on screen (connected, chipset, DA ready, storage, GPT, session live). The full BROM wire still goes to native-da.log. Uncheck to watch every byte on screen.");
 
-        btnNativeBoot = Create3DButton("🔌 Boot DA (recipe)", 0, 0, UiBtnW, UiBtnH, ButtonTheme.Cyan);
+        btnNativeBoot = Create3DButton("🔌 Boot DA (recipe)", 0, 0, UiFitW, UiFitH, ButtonTheme.Cyan);
         btnNativeBoot.Click += async (_, _) => await NativeGuarded("boot", NativeBootAsync);
         if (toolTipMain != null) Tip(btnNativeBoot, "Replay the recorded BROM→DA1→DA2 recipe on the MTK VCOM — the phone must be powered off, BOTH volume keys held, then plugged in. Nothing is sent before the HW code is proven.");
 
-        btnNativeGeometry = Create3DButton("📐 Geometry + GPT", 0, 0, UiBtnW, UiBtnH, ButtonTheme.Purple);
+        btnNativeGeometry = Create3DButton("📐 Geometry + GPT", 0, 0, UiFitW, UiFitH, ButtonTheme.Purple);
         btnNativeGeometry.Click += async (_, _) => await NativeGuarded("geometry", NativeGeometryAsync);
         if (toolTipMain != null) Tip(btnNativeGeometry, "0x40001 storage descriptor + 0x40007 transfer limits + one GPT read, all cached on the session. This is the 'boot once, then work' promise.");
 
-        btnNativeClose = Create3DButton("✖ Close session", 0, 0, UiBtnW, UiBtnH, ButtonTheme.Orange);
+        btnNativeClose = Create3DButton("✖ Close session", 0, 0, UiFitW, UiFitH, ButtonTheme.Orange);
         btnNativeClose.Click += (_, _) => NativeClose();
         if (toolTipMain != null) Tip(btnNativeClose, "Release the COM port. Cancels a running operation at its next frame boundary.");
 
-        btnNativeDump = Create3DButton("📥 Dump partition", 0, 0, UiBtnW, UiBtnH, ButtonTheme.Green);
+        btnNativeDump = Create3DButton("📥 Dump partition", 0, 0, UiFitW, UiFitH, ButtonTheme.Green);
         btnNativeDump.Click += async (_, _) => await NativeGuarded("dump", NativeDumpAsync);
         if (toolTipMain != null) Tip(btnNativeDump, "READ 0x10005 over the whole partition extent, frame by frame, into a timestamped file under the tool's data folder.");
 
-        btnNativeRestore = Create3DButton("⬆ Restore (verify)", 0, 0, UiBtnW, UiBtnH, ButtonTheme.Orange);
+        btnNativeRestore = Create3DButton("⬆ Restore (verify)", 0, 0, UiFitW, UiFitH, ButtonTheme.Orange);
         btnNativeRestore.Click += async (_, _) => await NativeGuarded("restore", NativeRestoreAsync);
         if (toolTipMain != null) Tip(btnNativeRestore, "WRITE 0x10004 of the last dump + 0x80005 commit, then read the whole range back and compare — success means the bytes came home.");
 
-        btnNativeErase = Create3DButton("🗑 Erase partition", 0, 0, UiBtnW, UiBtnH, ButtonTheme.Red);
+        btnNativeErase = Create3DButton("🗑 Erase partition", 0, 0, UiFitW, UiFitH, ButtonTheme.Red);
         btnNativeErase.Click += async (_, _) => await NativeGuarded("erase", NativeEraseAsync);
         if (toolTipMain != null) Tip(btnNativeErase, "ERASE 0x10003 — sent bare, answered with report words. Physical zeroing is NOT proven by this tool; dump first.");
 
@@ -289,23 +289,23 @@ public partial class Form1
     /// <summary>Boot Device / Reboot Device / Eject Device / Seccfg State plus the live-session badge, on the MTK INFO tab under the partition list.</summary>
     private void BuildNativeInfoGroup()
     {
-        btnInfoNativeBoot = Create3DButton("🔌 Boot Device", 0, 0, UiBtnW, UiBtnH, ButtonTheme.Cyan);
+        btnInfoNativeBoot = Create3DButton("🔌 Boot Device", 0, 0, UiFitW, UiFitH, ButtonTheme.Cyan);
         btnInfoNativeBoot.Click += async (_, _) => await NativeGuarded("boot", NativeBootAsync);
         if (toolTipMain != null)
             Tip(btnInfoNativeBoot, "Boot the DA once through the recorded recipe (power off, hold BOTH volume keys, plug). After this, Read/Write/Erase on the FLASH grid run over the live session with no replug.");
 
-        btnInfoNativeReboot = Create3DButton("🔁 Reboot Device", 0, 0, UiBtnW, UiBtnH, ButtonTheme.Green);
+        btnInfoNativeReboot = Create3DButton("🔁 Reboot Device", 0, 0, UiFitW, UiFitH, ButtonTheme.Green);
         btnInfoNativeReboot.Click += async (_, _) => await NativeGuarded("reboot", NativeRebootAsync);
         if (toolTipMain != null)
             Tip(btnInfoNativeReboot, "Send the measured TOPRGU watchdog reset through the live session (RUN 48's recipe - no bare stock reset id exists, this rides the DA extension the boot already loaded). The session ends and the phone leaves DA mode; re-proven on 2026-11-03: the phone came back by itself (Mi logo, then the charging screen), the same shape mtkclient's reset produces. Unplug the cable after the reset line.");
 
-        btnInfoNativeEject = Create3DButton("⏏ Eject Device", 0, 0, UiBtnW, UiBtnH, ButtonTheme.Orange);
+        btnInfoNativeEject = Create3DButton("⏏ Eject Device", 0, 0, UiFitW, UiFitH, ButtonTheme.Orange);
         btnInfoNativeEject.Click += (_, _) => NativeClose();
         if (toolTipMain != null)
             Tip(btnInfoNativeEject, "Release the live session and the pipe it holds. The mtkclient operations need this ejected — they cannot share the phone with a live session.");
 
         // B5.2 — the seccfg lock STATE, read over the live session (read-only: no measured unlock payload).
-        btnInfoNativeSeccfg = Create3DButton("🔐 Seccfg State", 0, 0, UiBtnW, UiBtnH, ButtonTheme.Purple);
+        btnInfoNativeSeccfg = Create3DButton("🔐 Seccfg State", 0, 0, UiFitW, UiFitH, ButtonTheme.Purple);
         btnInfoNativeSeccfg.Click += async (_, _) => await NativeGuarded("seccfg state", NativeSeccfgStateAsync);
         if (toolTipMain != null)
             Tip(btnInfoNativeSeccfg, "READ the seccfg config block head over the live session (the extent the device's own GPT names seccfg) and print the bootloader lock state: 0x00 = LOCKED, 0x03 = UNLOCKED, anything else shown raw. Read-only by construction — no WRITE or ERASE frame is sent, and the unlock payload has never been measured, so this tool does not lock or unlock through a DA session.");
