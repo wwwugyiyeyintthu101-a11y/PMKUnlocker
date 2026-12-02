@@ -99,6 +99,15 @@ namespace PMKUnlocker
             await CheckAllDevicesAsync(true);
         }
 
+        // PC ဘက်က ပုံမှန် တွေ့ရတဲ့ non-phone USB device တွေ — generic fallback မှာ ဖုန်းလို့ မမှားစေရ
+        private static readonly string[] NonPhoneVids = { "8087", "1D6B", "2109", "0451", "05E3", "0424", "174C", "152D" };
+
+        private static bool IsKnownNonPhoneVid(string vid)
+        {
+            foreach (string v in NonPhoneVids) if (vid == v) return true;
+            return false;
+        }
+
         // MediaTek USB mode (BROM / PreLoader / DA) + driver service + COM port — Windows PnP API ကနေ ဖတ်တယ်။
         // ဖုန်းက BROM (0e8d:0003) မှာ ရှိ/မရှိ ကို user က ဒီနေရာကနေ စစ်နိုင်တယ် — မှားနေရင်
         // mtkclient ရဲ့ BROM handshake က libusb crash (0xC0000005) ဖြစ်တတ်တယ်။
@@ -1673,24 +1682,45 @@ namespace PMKUnlocker
                 }
                 else
                 {
-                    // ADB/fastboot/MTK/COM မရှိ — Samsung MTP (File Transfer) ချိတ်ထားရင် ပြ
-                    var samMtp = (await FindSamsungUsbDevicesAsync())
-                        .FirstOrDefault(d => d.IsMtpLike || d.Role == "MTP" || d.Role == "Connectivity");
-                    if (samMtp != null)
+                    // ADB/fastboot/MTK/COM ဘယ်ဟုတ်မှ မရှိ — generic USB snapshot တစ်ခါတည်း ဖတ်ပြီး
+                    // VID/PID + driver service နဲ့ ချက်ချင်း ပြ (MTP / charging-only / unknown driver အားလုံး)။
+                    // PowerShell spawn မလုပ်တော့ဘူး — WMI one-shot ~100-300ms ပဲ ကြာတယ်။
+                    var anyUsb = GenericUsbWatcher.Snapshot()
+                        .Where(u => !IsKnownNonPhoneVid(u.Vid))
+                        .ToList();
+                    if (anyUsb.Count > 0)
                     {
-                        string mtpName = !string.IsNullOrWhiteSpace(samMtp.FriendlyName)
-                            ? samMtp.FriendlyName
-                            : ("04E8:" + (samMtp.Pid.Length > 0 ? samMtp.Pid : "MTP"));
-                        currentState = "MTP:" + mtpName;
-                        lblDeviceModeStatus.Text = "📱 MTP: " + mtpName;
-                        lblDeviceModeStatus.ForeColor = Color.MediumSeaGreen;
-                        await RefreshBatteryHeaderAsync(false);
-
-                        if (currentState != lastDeviceState && showLog)
+                        // Samsung MTP ကို အရင် စစ် (Samsung tab နဲ့ ဆက်စပ် — အမည်/service နဲ့ မှန်း)
+                        var sam = anyUsb.FirstOrDefault(u =>
+                            u.Vid == "04E8" &&
+                            (u.Service.IndexOf("wpd", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                             u.Service.IndexOf("mtp", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                             u.Name.IndexOf("MTP", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                             u.Name.IndexOf("Portable Device", StringComparison.OrdinalIgnoreCase) >= 0));
+                        if (sam != null)
                         {
-                            Log("[Auto-Detect] Samsung MTP (no ADB) -> " + mtpName +
-                                " — Samsung tab → MTP group သုံးပါ (Info / FRP).", Color.MediumSeaGreen);
+                            currentState = "MTP:" + sam.Label;
+                            lblDeviceModeStatus.Text = "📱 MTP: " + sam.Label;
+                            lblDeviceModeStatus.ForeColor = Color.MediumSeaGreen;
+                            if (currentState != lastDeviceState && showLog)
+                            {
+                                Log("[Auto-Detect] Samsung MTP (no ADB) -> " + sam.Label +
+                                    " — Samsung tab → MTP group သုံးပါ (Info / FRP).", Color.MediumSeaGreen);
+                            }
                         }
+                        else
+                        {
+                            var hit = anyUsb[0];
+                            currentState = "USB:" + hit.Vid + ":" + hit.Pid;
+                            lblDeviceModeStatus.Text = "🔌 USB: " + hit.Label;
+                            lblDeviceModeStatus.ForeColor = Color.MediumSeaGreen;
+                            if (currentState != lastDeviceState && showLog)
+                            {
+                                Log("[Auto-Detect] USB device (generic) -> " + hit.Label, Color.MediumSeaGreen);
+                                Log("[i] ADB/fastboot mode မဟုတ်ပါ — ဖုန်းမှာ USB debugging (သို့) fastboot mode ဖွင့်ပါ။", Color.Gray);
+                            }
+                        }
+                        await RefreshBatteryHeaderAsync(false);
                     }
                     else
                     {
