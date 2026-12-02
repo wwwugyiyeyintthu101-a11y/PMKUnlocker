@@ -44,6 +44,7 @@ namespace PMKUnlocker
             string android = await ExecuteCommandQuickAsync("adb.exe", "shell getprop ro.build.version.release");
             string sdk = await ExecuteCommandQuickAsync("adb.exe", "shell getprop ro.build.version.sdk");
             string patch = await ExecuteCommandQuickAsync("adb.exe", "shell getprop ro.build.version.security_patch");
+            string patchVendor = await ExecuteCommandQuickAsync("adb.exe", "shell getprop ro.vendor.build.security_patch");
             string build = await ExecuteCommandQuickAsync("adb.exe", "shell getprop ro.build.display.id");
             string serial = await ExecuteCommandQuickAsync("adb.exe", "get-serialno");
             string csc = await ExecuteCommandQuickAsync("adb.exe", "shell getprop ro.csc.sales_code");
@@ -55,7 +56,9 @@ namespace PMKUnlocker
             Log("  • Codename       : " + device.Trim(), Color.White);
             Log("  • Android        : " + android.Trim() + " (SDK " + sdk.Trim() + ")", Color.White);
             Log("  • Build          : " + build.Trim(), Color.White);
-            Log("  • Security Patch : " + patch.Trim(), Color.White);
+            string patchEff = KernelExploit.EffectivePatchLevel(patch.Trim(), patchVendor.Trim());
+            Log("  • Security Patch : " + (patchEff.Length > 0 ? patchEff : patch.Trim()) +
+                (string.IsNullOrWhiteSpace(patchVendor) ? "" : "  (platform " + patch.Trim() + ", vendor " + patchVendor.Trim() + ")"), Color.White);
             if (!string.IsNullOrWhiteSpace(csc)) Log("  • CSC / Region   : " + csc.Trim(), Color.White);
             if (!string.IsNullOrWhiteSpace(bl)) Log("  • Bootloader     : " + bl.Trim(), Color.White);
             Log("========================================================", Color.FromArgb(0, 180, 255));

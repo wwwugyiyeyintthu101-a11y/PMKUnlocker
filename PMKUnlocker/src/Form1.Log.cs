@@ -123,6 +123,12 @@ namespace PMKUnlocker
 
         private void Log(string message, Color? color = null)
         {
+            // Temp Root quiet run — အသေးစိတ်လိုင်းအားလုံး buffer ထဲ၊ run ပြီးရင် ဖြစ်လို့ ပြမယ် (TempRootQuietEnd)
+            if (tempRootQuiet)
+            {
+                tempRootQuietBuffer.AppendLine(message ?? "");
+                return;
+            }
             // form/log box ပိတ်ပြီးသား သို့ handle မတည်ရသေးရင် thread-pool
             // output က crash မဖြစ်အောင် ကာတယ် (9/30 ObjectDisposedException ×2)
             if (rtbLog == null || rtbLog.IsDisposed || !rtbLog.IsHandleCreated) return;
@@ -172,6 +178,14 @@ namespace PMKUnlocker
             }
             catch (ObjectDisposedException) { }
             catch (InvalidOperationException) { }
+        }
+
+        // 72Flasher ပုံစံ "Key:value" — label မှိန်မှိန်၊ value အဖြူ၊ bold မပါ၊ လိုင်းတစ်ကြောင်းချင်း ရှင်းရှင်းလင်းလင်း။
+        // value က ရှည်ရင် LogPair ရဲ့ hanging indent က value column အောက် ချောင်းချောင်းချောင်း ကျမယ်။
+        private void LogKV(string key, string value, Color? valueColor = null)
+        {
+            LogPair(key + ":", value ?? "", Color.FromArgb(120, 150, 185),
+                valueColor ?? Color.FromArgb(225, 235, 245), boldValue: false);
         }
 
         private void LogPair(string label, string value, Color labelColor, Color valueColor, bool boldValue = true)

@@ -36,11 +36,16 @@
     <Compile Include="../../PMKUnlocker/src/ShopServices.cs" Link="ShopServices.cs" />
     <Compile Include="../../PMKUnlocker/src/QcLoaderSession.cs" Link="QcLoaderSession.cs" />
     <Compile Include="../../PMKUnlocker/src/KernelExploit.cs" Link="KernelExploit.cs" />
+    <!-- ADB Read Info formatters — the 72Flasher-parity fields (UFS, chip id, hardware, FRP, uptime) parsed
+         from shell output, no phone attached. -->
+    <Compile Include="../../PMKUnlocker/src/DeviceInfo.cs" Link="DeviceInfo.cs" />
     <!-- GLK1 profile format + maker: byte-exact reader/writer, symbol and BTF sources, assembly contract. -->
     <Compile Include="../../PMKUnlocker/src/Glk1Profile.cs" Link="Glk1Profile.cs" />
     <Compile Include="../../PMKUnlocker/src/Glk1Symbols.cs" Link="Glk1Symbols.cs" />
     <Compile Include="../../PMKUnlocker/src/Glk1Btf.cs" Link="Glk1Btf.cs" />
     <Compile Include="../../PMKUnlocker/src/Glk1ProfileMaker.cs" Link="Glk1ProfileMaker.cs" />
+    <!-- Userland (session) root helper: adb quoting, remote lines and output parsing are device-free. -->
+    <Compile Include="../../PMKUnlocker/src/PmkRootSession.cs" Link="PmkRootSession.cs" />
     <!-- Root state without trusting one `su` binary: manager package + /proc/modules + id, pure parsers. -->
     <Compile Include="../../PMKUnlocker/src/RootProbe.cs" Link="RootProbe.cs" />
     <!-- A7: what the last boot was after a reconnect - pstore dump, panic markers, boot reason. No phone. -->

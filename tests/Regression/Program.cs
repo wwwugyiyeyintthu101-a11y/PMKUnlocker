@@ -611,6 +611,15 @@ try
         // missing profile is refused before anything is pushed, not after a doomed exec.
         string benchKernel = verifiedReleases.Length > 0 ? verifiedReleases[0] : "";
         var benchFp = new DeviceFingerprint { Kernel = benchKernel };
+        Check(shipped.Exploits.Count >= 2 &&
+              shipped.Exploits[0].Id == "ghostlock" &&
+              shipped.Exploits[1].Id == "dfroot-dirtyfrag",
+            "Shipped manifest keeps GhostLock first and DFRoot second");
+        var orderedMatches = KernelExploit.FindMatches(shipped, benchFp);
+        Check(orderedMatches.Count >= 2 &&
+              orderedMatches[0].Id == "ghostlock" &&
+              orderedMatches[1].Id == "dfroot-dirtyfrag",
+            "Auto temp-root matching preserves GhostLock-first/DFRoot-second order");
         KernelExploit.DevicePreflight ghostPre =
             KernelExploit.PreflightDeviceEntry(shippedExploits, ghost, benchFp, "arm64-v8a");
         Check(ghostPre.Runnable && ghostPre.BlockReason == null,
@@ -960,6 +969,50 @@ try
             Skip("maker cross-profile reproduction needs two format 3 profiles");
         }
     }
+
+    // ---- Userland (session) root helper: quoting, remote lines, output parsing ----------------
+    // pmkroot is not a kernel exploit: it makes the processes this tool launches report uid 0 and a
+    // permissive SELinux, which is what a helper that refuses to run on a plain shell checks. These
+    // checks pin the contract the C# driver depends on, so a wrong quote or marker fails here, not on
+    // a phone.
+    Check(PmkRootProtocol.Quote("id") == "id" &&
+          PmkRootProtocol.Quote("ls /data/local/tmp") == "'ls /data/local/tmp'" &&
+          PmkRootProtocol.Quote("echo 'x'") == "'echo '\\''x'\\'''" &&
+          PmkRootProtocol.Quote("") == "''" &&
+          PmkRootProtocol.Quote("a;b|c") == "'a;b|c'",
+        "quote leaves a bare word alone and single-quotes spaces, quotes and shell metacharacters");
+
+    string pmkRunLine = PmkRootProtocol.RunLine("id");
+    Check(pmkRunLine == PmkRootProtocol.Client + " -c id; echo " + PmkRootProtocol.ExitMarker + "$?",
+        "run line calls the client and appends the exit marker after the command");
+    Check(PmkRootProtocol.RunLine("getprop ro.boot.serialno").Contains("'getprop ro.boot.serialno'"),
+        "run line quotes a command with spaces so the client sees one argument");
+
+    PmkRootRun pmkOk = PmkRootProtocol.Parse("uid=0(root) gid=0(root)\r\n" + PmkRootProtocol.ExitMarker + "0\r\n");
+    Check(pmkOk.ExitCode == 0 && pmkOk.Ok && pmkOk.Output == "uid=0(root) gid=0(root)" &&
+          !pmkOk.Output.Contains(PmkRootProtocol.ExitMarker),
+        "parse strips the marker line and keeps both the output and the exit status");
+    PmkRootRun pmkFailed = PmkRootProtocol.Parse("denied\n" + PmkRootProtocol.ExitMarker + "13");
+    Check(pmkFailed.ExitCode == 13 && !pmkFailed.Ok && pmkFailed.Output == "denied",
+        "parse keeps a non-zero exit status from the session");
+    PmkRootRun pmkSilent = PmkRootProtocol.Parse("no marker here");
+    Check(pmkSilent.ExitCode == -1 && !pmkSilent.Ok && pmkSilent.Output == "no marker here",
+        "parse reports -1 when the client never answered");
+
+    Check(PmkRootProtocol.LooksRooted("uid=0(root) gid=0(root) context=u:r:shell:s0\nPermissive") &&
+          !PmkRootProtocol.LooksRooted("uid=2000(shell) gid=2000(shell)\nPermissive") &&
+          !PmkRootProtocol.LooksRooted("uid=0(root) gid=0(root)\nEnforcing") &&
+          !PmkRootProtocol.LooksRooted(""),
+        "session check requires uid 0 and a permissive SELinux before the root is accepted");
+
+    IReadOnlyList<string> pmkInstall = PmkRootProtocol.InstallLines(@"C:\build\arm64-v8a");
+    Check(pmkInstall.Count == PmkRootProtocol.NativeFiles.Length + 2 &&
+          pmkInstall[0] == "shell mkdir -p " + PmkRootProtocol.DeviceDir &&
+          pmkInstall[1] == @"push C:\build\arm64-v8a\libpmkroot.so /data/local/tmp/pmkroot/libpmkroot.so" &&
+          pmkInstall[^1] == "shell chmod 755 " + PmkRootProtocol.Daemon + " " + PmkRootProtocol.Client,
+        "install pushes the three native files in order and then makes the daemon and client executable");
+    Check(PmkRootProtocol.InstallLines(@"C:\my build\out")[1].StartsWith("push \"C:\\my build\\out\\", StringComparison.Ordinal),
+        "install double-quotes a local path that contains a space for adb.exe");
 
 
     // Published fix floor — the gate must deny GhostLock at/above the branch floor, not only on the measured list
@@ -6116,6 +6169,68 @@ try
           ApkInstallPolicy.InstallFlags(@"C:\tmp\My App.apk").EndsWith("\"C:\\tmp\\My App.apk\"") &&
           ApkInstallPolicy.SessionWriteName(@"C:\tmp\My App.apk") == "My App.apk",
         "APK INSTALL: every attempt carries the Play-Store attribution and a quoted path");
+    Check(ApkInstallPolicy.KsudEntryName(new[] { "lib/arm64-v8a/libksud.so" }) == "lib/arm64-v8a/libksud.so" &&
+          ApkInstallPolicy.KsudEntryName(new[] { "lib/x86_64/libksud.so", "lib/arm64/libksud.so" }) == "lib/arm64/libksud.so" &&
+          ApkInstallPolicy.KsudEntryName(new[] { "lib/arm64-v8a/libksud.so.bak" }) == null,
+        "APK INSTALL: ksud is the arm64 libksud.so entry, never the x86/riscv64 copy a manager APK also ships");
+    Check(ApkInstallPolicy.KsudEntryName(new[] { "lib/arm64-v8a/../../libksud.so" }) == null &&
+          ApkInstallPolicy.KsudEntryName(new[] { "assets/libksud.so", "lib/arm64-v8a/README" }) == null &&
+          ApkInstallPolicy.KsudEntryName(null) == null,
+        "APK INSTALL: a ksud entry that climbs out of the archive, or is not under an arm64 lib dir, is refused");
+
+    // Security patch: platform (ro.build.version.security_patch) နဲ့ vendor (ro.vendor.build.security_patch)
+    // ကွဲနေတတ်တယ် (garnet: 2026-07-01 platform / 2026-02-01 vendor)။ exploit gate က အစောဆုံး date ကို ယူရမယ်။
+    Check(KernelExploit.EffectivePatchLevel("2026-07-01", "2026-02-01") == "2026-02-01" &&
+          KernelExploit.EffectivePatchLevel("2026-02-01", "2026-07-01") == "2026-02-01" &&
+          KernelExploit.EffectivePatchLevel("2026-02-01", "2026-02-01") == "2026-02-01",
+        "PATCH LEVEL: the earlier of platform/vendor wins, whatever the prop order");
+    Check(KernelExploit.EffectivePatchLevel("2026-07-01", "") == "2026-07-01" &&
+          KernelExploit.EffectivePatchLevel("", "2026-02-01") == "2026-02-01" &&
+          KernelExploit.EffectivePatchLevel(null, null) == "" &&
+          KernelExploit.EffectivePatchLevel("garbage", "2026-02-01") == "2026-02-01" &&
+          KernelExploit.EffectivePatchLevel("2026-2-1", "2026-02-01") == "2026-02-01",
+        "PATCH LEVEL: an empty or non-ISO value is skipped instead of being compared as text");
+
+    // Read Info ကို 72Flasher ရဲ့ field set အတိုင်း ယှဉ်ပြဖို့ formatter များ — garnet ပေါ် တကယ်ဖတ်ထားတဲ့
+    // တန်ဖိုးများနဲ့ pin ထားတယ် (SAMSUNG 495271936 sectors, /dev/block/sda9, 148416.12s)။
+    Check(DeviceInfo.FormatUfsSize("495271936") == "253.6 GB" &&
+          DeviceInfo.FormatUfsSize(" 65536 ") == "0.0 GB" &&
+          DeviceInfo.FormatUfsSize("abc") == "" &&
+          DeviceInfo.FormatUfsSize("0") == "" &&
+          DeviceInfo.FormatUfsSize(null) == "",
+        "DEVICE INFO: a UFS sector count becomes decimal GB, and a non-count is refused");
+    var garnetUfs = DeviceInfo.UfsParts("SAMSUNG \r\nKM8F9001MM-B830 \r\n495271936\n");
+    Check(garnetUfs.Brand == "SAMSUNG" && garnetUfs.Model == "KM8F9001MM-B830" && garnetUfs.SizeText == "253.6 GB",
+        "DEVICE INFO: garnet's UFS trio splits into brand SAMSUNG, model KM8F9001MM-B830, 253.6 GB");
+    var gapUfs = DeviceInfo.UfsParts("MICRON\n\n2097152");
+    Check(gapUfs.Brand == "MICRON" && gapUfs.Model == "" && gapUfs.SizeText == "1.1 GB",
+        "DEVICE INFO: a missing model row is empty, so the sector count never becomes the model");
+    var deniedUfs = DeviceInfo.UfsParts("cat: /sys/block/sda/device/vendor: Permission denied\n\n\n");
+    Check(!deniedUfs.HasBrand && deniedUfs.Model == "" && deniedUfs.SizeText == "" &&
+          !DeviceInfo.UfsParts("").HasBrand && !DeviceInfo.UfsParts((string?)null).HasBrand,
+        "DEVICE INFO: denied or empty shell output yields no UFS identity at all");
+    Check(DeviceInfo.FrpTarget("lrwxrwxrwx 1 root root 15 1971-01-15 13:32 /dev/block/by-name/frp -> /dev/block/sda9") == "sda9" &&
+          DeviceInfo.FrpTarget("ls: /dev/block/by-name/frp: No such file or directory") == "" &&
+          DeviceInfo.FrpTarget("") == "" &&
+          DeviceInfo.FrpTarget(null) == "",
+        "DEVICE INFO: the FRP symlink resolves to its block node, and a missing node is empty");
+    Check(DeviceInfo.FormatUptime("148416.12 472749.11\n") == "148416.12s (1.7 d)" &&
+          DeviceInfo.FormatUptime("2449.43 4700.00") == "2449.43s (40.8 min)" &&
+          DeviceInfo.FormatUptime("5.00 0.00") == "5.00s" &&
+          DeviceInfo.FormatUptime("100000.00 0.00") == "100000.00s (1.2 d)" &&
+          DeviceInfo.FormatUptime("junk") == "" &&
+          DeviceInfo.FormatUptime(null) == "",
+        "DEVICE INFO: uptime seconds keep two decimals and pick a sensible unit beside them");
+    Check(DeviceInfo.UptimeSeconds("149399.78 472749.11\n") == "149399.78" &&
+          DeviceInfo.UptimeSeconds("2462.76 4700.00") == "2462.76" &&
+          DeviceInfo.UptimeSeconds("junk") == "" &&
+          DeviceInfo.UptimeSeconds(null) == "",
+        "DEVICE INFO: the raw uptime seconds line matches the 72Flasher display format");
+    Check(DeviceInfo.HardwareLine("CN", "MP", "17.9.0") == "CN / MP / 17.9.0" &&
+          DeviceInfo.HardwareLine("CN", "", "17.9.0") == "CN / 17.9.0" &&
+          DeviceInfo.HardwareLine("", "", "") == "" &&
+          DeviceInfo.HardwareLine(null, "MP", null) == "MP",
+        "DEVICE INFO: the hardware triple keeps its order and empty pieces drop out");
 
     // PAC container (Spreadtrum/Unisoc): 1220-byte header, partition count at 1080, table offset at 1084,
     // then contiguous records (length, name, file name, size, payload offset) with the payloads elsewhere in

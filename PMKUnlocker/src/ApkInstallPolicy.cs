@@ -110,4 +110,26 @@ internal static class ApkInstallPolicy
     /// and a Play-Store attribution the ROM will not read as an unknown installer.</summary>
     internal static string InstallFlags(string localPath) =>
         "-r -d -g --user 0 -i " + PlayInstaller + " \"" + localPath + "\"";
+
+    /// <summary>
+    /// The ksud executable inside a KernelSU-family manager APK. GhostLock late-loads its module through ksud,
+    /// which normally arrives as the manager's `lib/&lt;abi&gt;/libksud.so`; a ROM that refuses the APK install
+    /// never places it, so this is the entry the caller extracts and stages by itself. Only an arm64 entry is
+    /// accepted (GhostLock is arm64-only), and an entry that climbs out of the archive is refused rather than
+    /// followed.
+    /// </summary>
+    internal static string? KsudEntryName(IEnumerable<string>? entryNames)
+    {
+        if (entryNames == null) return null;
+        foreach (string? raw in entryNames)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) continue;
+            string name = raw.Replace('\\', '/').TrimStart('/');
+            if (name.Length == 0 || name.Contains("..", StringComparison.Ordinal)) continue;
+            if (!name.EndsWith("/libksud.so", StringComparison.Ordinal)) continue;
+            if (name.IndexOf("arm64", StringComparison.OrdinalIgnoreCase) < 0) continue;
+            return name;
+        }
+        return null;
+    }
 }

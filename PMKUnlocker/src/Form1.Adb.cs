@@ -416,32 +416,45 @@ namespace PMKUnlocker
                 string android = Prop("ro.build.version.release", "ro.product.build.version.release");
                 string sdk = Prop("ro.build.version.sdk", "ro.product.build.version.sdk");
                 string patch = Prop("ro.build.version.security_patch", "ro.product.build.version.security_patch");
+                // vendor patch က kernel fix backport ကို ပိုထင်ဟပ်တယ် — gate က အစောဆုံး date ကို ယူ
+                string patchVendor = Prop("ro.vendor.build.security_patch", "ro.odm.build.security_patch");
+                string patchEffective = KernelExploit.EffectivePatchLevel(patch, patchVendor);
                 string serial = await ExecuteCommandQuickAsync("adb.exe", "get-serialno");
                 string cpuAbi = Prop("ro.product.cpu.abi");
                 string soc = Prop(PropSocKeys);
                 string board = Prop("ro.board.platform", "ro.hardware");
                 string buildId = Prop("ro.build.id", "ro.product.build.id");
-                string incremental = Prop("ro.build.version.incremental", "ro.product.build.version.incremental");
                 string buildType = Prop("ro.build.type") + (string.IsNullOrWhiteSpace(Prop("ro.build.tags")) ? "" : " (" + Prop("ro.build.tags") + ")");
-                string miuiVer = Prop("ro.miui.ui.version.name", "ro.hyperos.ui.version.name", "ro.miui.ui.version.code");
                 string region = Prop("ro.miui.region", "ro.miui.build.region", "ro.csc.country_code", "ro.csc.sales_code");
                 string locale = Prop("persist.sys.locale", "ro.product.locale");
                 string slotSuffix = Prop("ro.boot.slot_suffix", "ro.product.ab_ota_partitions");
                 string flashLocked = Prop("ro.boot.flash.locked");
                 string vbState = Prop("ro.boot.verifiedbootstate");
-                string oemAllowed = Prop("sys.oem_unlock_allowed");
-                string oemSupported = Prop("ro.oem_unlock_supported");
-                string verity = Prop("ro.boot.veritymode", "ro.boot.veritymode.managed");
                 string selinux = Prop("ro.boot.selinux");
-                string secureVal = Prop("ro.secure");
-                string debuggable = Prop("ro.debuggable");
-                string deviceName = (await ExecuteCommandQuickAsync("adb.exe", "shell settings get global device_name")).Trim();
+                // 72Flasher-style fields — chip identity, hardware build level, radio identity
+                string chipId = Prop("ro.boot.cpuid");
+                string hwc = Prop("ro.boot.hwc");
+                string hwLevel = Prop("ro.boot.hwlevel");
+                string hwVersion = Prop("ro.boot.hwversion");
+                string imei1 = Prop("persist.radio.imei1", "persist.vendor.radio.imei1", "ro.ril.oem.imei1", "ro.vendor.oem.imei1", "persist.radio.imei");
+                string imei2 = Prop("persist.radio.imei2", "persist.vendor.radio.imei2", "ro.ril.oem.imei2", "ro.vendor.oem.imei2");
+                string meid = Prop("persist.radio.meid", "persist.vendor.radio.meid", "ro.ril.oem.meid", "ro.vendor.oem.meid");
+                string timezone = Prop("persist.sys.timezone", "ro.product.locale.timezone");
+                string cryptoState = Prop("ro.crypto.state");
+                string socMfr = Prop("ro.soc.manufacturer");
+                string osVersion = Prop("ro.mi.os.version.incremental", "ro.build.version.incremental", "ro.product.build.version.incremental");
 
                 AggregateStep(2, "Reading display and storage");
                 string displaySize = (await ExecuteCommandQuickAsync("adb.exe", "shell wm size")).Replace("Physical size:", "").Trim();
                 string density = (await ExecuteCommandQuickAsync("adb.exe", "shell wm density")).Replace("Physical density:", "").Trim();
                 string dfOut = await ExecuteCommandQuickAsync("adb.exe", "shell df -h /data");
                 string memOut = await ExecuteCommandQuickAsync("adb.exe", "shell cat /proc/meminfo");
+                // 72Flasher-style fields — storage chip, SoC machine name, FRP node, boot age
+                string ufsOut = await ExecuteCommandQuickAsync("adb.exe", "shell cat /sys/block/sda/device/vendor /sys/block/sda/device/model /sys/block/sda/size");
+                string socMachine = (await ExecuteCommandQuickAsync("adb.exe", "shell cat /sys/devices/soc0/machine")).Trim();
+                string kernel = (await ExecuteCommandQuickAsync("adb.exe", "shell uname -r")).Trim();
+                string frpOut = await ExecuteCommandQuickAsync("adb.exe", "shell ls -l /dev/block/by-name/frp");
+                string uptimeOut = await ExecuteCommandQuickAsync("adb.exe", "shell cat /proc/uptime");
                 AggregateStep(3, "Reading security state");
                 RootProbeState rootState = await ProbeRootStateAsync();
                 string enforce = (await ExecuteCommandQuickAsync("adb.exe", "shell getenforce")).Trim();
@@ -463,55 +476,78 @@ namespace PMKUnlocker
                     if (dm.Success) { storage = dm.Groups[2].Value + " total, " + dm.Groups[4].Value + " free (" + dm.Groups[5].Value + "% used)"; break; }
                 }
 
-                string bootState = "";
-                if (!string.IsNullOrWhiteSpace(flashLocked))
-                    bootState += "flash.locked=" + flashLocked +
-                                 (flashLocked == "0" ? " (bootloader UNLOCKED)" : " (bootloader locked)");
-                if (!string.IsNullOrWhiteSpace(vbState)) bootState += (bootState.Length > 0 ? ", " : "") + "verifiedboot=" + vbState;
-                if (!string.IsNullOrWhiteSpace(oemAllowed)) bootState += (bootState.Length > 0 ? ", " : "") + "oem_unlock_allowed=" + oemAllowed;
-                if (!string.IsNullOrWhiteSpace(oemSupported)) bootState += (bootState.Length > 0 ? ", " : "") + "oem_unlock_supported=" + oemSupported;
-                if (!string.IsNullOrWhiteSpace(verity)) bootState += (bootState.Length > 0 ? ", " : "") + "verity=" + verity;
+                var ufs = DeviceInfo.UfsParts(ufsOut);
+                string frpTarget = DeviceInfo.FrpTarget(frpOut);
+                string hardware = DeviceInfo.HardwareLine(hwc, hwLevel, hwVersion);
 
-                string modelDisplay = !string.IsNullOrWhiteSpace(marketName) ? model + " (" + marketName + ")" : model;
-
-                Color lbl = Color.FromArgb(130, 145, 170);
-                Color idCol = Color.FromArgb(95, 255, 175);
-                Color sysCol = Color.FromArgb(85, 205, 255);
-                Color hwCol = Color.FromArgb(255, 205, 90);
-                Color uniCol = Color.FromArgb(215, 155, 255);
                 Color okCol = Color.FromArgb(95, 255, 175);
                 Color badCol = Color.OrangeRed;
                 Color warnCol = Color.FromArgb(255, 180, 70);
 
                 string selinuxText = string.IsNullOrWhiteSpace(enforce) ? (string.IsNullOrWhiteSpace(selinux) ? "?" : selinux) : enforce;
-                string selinuxFull = selinuxText +
-                    "  (secure=" + (string.IsNullOrWhiteSpace(secureVal) ? "?" : secureVal) + ", debuggable=" + (string.IsNullOrWhiteSpace(debuggable) ? "?" : debuggable) + ")";
                 string rootText = rootState.Summary;
-                bool bootBad = bootState.Contains("UNLOCKED") || bootState.Contains("verifiedboot=orange") || bootState.Contains("verifiedboot=red");
+                // 72Flasher လိုပဲ တစ်ကြောင်းတည်း "locked/unlocked" — verity/oem detail က TempRoot panel မှာ ပါပြီးသား။
+                bool bootBad = flashLocked == "0" || vbState == "orange" || vbState == "red";
 
+                // 72Flasher ပုံစံ — "Key:value" ရိုးရိုး၊ 72Flasher ရဲ့ ကွက်အစဉ်အတိုင်း။
+                // SNO/DOSTVER လို သူ့ကိုယ်ပိုင် label တွေကို မတုပ်ဘူး — ဖုန်းထဲက data ပဲ ပြ။
+                // value တွေကို group အလိုက် အရောင်ခွဲ — identity အစိမ်း၊ hardware အဝါ၊ OS အပြာ၊
+                // radio မြင်၊ storage သား၊ security က စစ်ဆေးမှုအလိုက် (ok/bad/warn)။
+                Color cName = Color.FromArgb(95, 255, 175);      // identity — mint
+                Color cHw = Color.FromArgb(255, 205, 90);        // hardware — amber
+                Color cOs = Color.FromArgb(85, 205, 255);        // OS / kernel — sky
+                Color cId = Color.FromArgb(215, 155, 255);       // IMEI / serial — orchid
+                Color cStore = Color.FromArgb(255, 170, 120);    // storage / display — peach
                 Log("", Color.FromArgb(0, 110, 170));   // header နဲ့ အောက်စာကြောင်းတွေ ခြားရန်
-                LogPair("Brand            : ", brand, lbl, idCol);
-                LogPair("Model            : ", modelDisplay, lbl, idCol);
-                if (!string.IsNullOrWhiteSpace(deviceName)) LogPair("Device Name      : ", deviceName, lbl, idCol);
-                LogPair("Codename / Board : ", codename + " / " + board, lbl, idCol);
-                LogPair("Android Ver      : ", "Android " + android + (string.IsNullOrWhiteSpace(sdk) ? "" : " (SDK " + sdk + ")") +
-                    (string.IsNullOrWhiteSpace(patch) ? "" : ", patch " + patch), lbl, sysCol);
-                if (!string.IsNullOrWhiteSpace(miuiVer) || !string.IsNullOrWhiteSpace(incremental))
-                    LogPair("MIUI / Build     : ", (string.IsNullOrWhiteSpace(miuiVer) ? "-" : miuiVer) + "  " + incremental, lbl, sysCol);
-                LogPair("Build ID / Type  : ", buildId + " (" + buildType + ")", lbl, sysCol);
-                LogPair("SoC / CPU Arch   : ", soc + " / " + cpuAbi, lbl, sysCol);
+                Log("Device Check", Color.FromArgb(0, 230, 255));
+                LogKV("Brand", brand, cName);
+                LogKV("Model", model, cName);
+                if (!string.IsNullOrWhiteSpace(marketName)) LogKV("Marketname", marketName, cName);
+                LogKV("Product", codename, cName);
+                LogKV("Board name", board, cName);
+                if (hardware.Length > 0) LogKV("Hardware", hardware.Replace(" / ", "/"), cHw);
+                LogKV("OS version", string.IsNullOrWhiteSpace(osVersion) ? "-" : osVersion, cOs);
+                LogKV("Region", string.IsNullOrWhiteSpace(region) ? "-" : region, cName);
+                LogKV("Locale", string.IsNullOrWhiteSpace(locale) ? "-" : locale, cName);
+                if (socMfr.Length > 0) LogKV("Soc manufacturer", socMfr, cHw);
+                LogKV("Soc model", soc, cHw);
+                if (socMachine.Length > 0) LogKV("Android platform", socMachine, cHw);
+                if (chipId.Length > 0) LogKV("CPUID", chipId, cHw);
+                LogKV("Android Cpu", cpuAbi, cHw);
+                LogKV("Version", android, cOs);
+                LogKV("SdkVersion", sdk, cOs);
+                if (kernel.Length > 0) LogKV("Kernel", kernel, cOs);
+                LogKV("Serialno", serial, cId);
+                if (imei1.Length > 0) LogKV("IMEI 1", imei1, cId);
+                if (imei2.Length > 0) LogKV("IMEI 2", imei2, cId);
+                if (meid.Length > 0) LogKV("MEID", meid, cId);
+                LogKV("RAM", string.IsNullOrWhiteSpace(ram) ? "-" : ram, cStore);
+                LogKV("Storage /data", string.IsNullOrWhiteSpace(storage) ? "-" : storage, cStore);
+                if (ufs.HasBrand) LogKV("UFS Brand", ufs.Brand, cStore);
+                if (ufs.Model.Length > 0) LogKV("UFS SN", ufs.Model, cStore);
+                if (ufs.SizeText.Length > 0) LogKV("UFS Size", ufs.SizeText, cStore);
+                LogKV("Screen", displaySize, cStore);
+                LogKV("Density", string.IsNullOrWhiteSpace(density) ? "-" : density + "dpi", cStore);
+                LogKV("Security patch", string.IsNullOrWhiteSpace(patchEffective) ? "-" : patchEffective, cOs);
+                LogKV("Software version", buildId, cOs);
+                LogKV("Build type", buildType, cOs);
+                if (timezone.Length > 0) LogKV("Time Zone", timezone, cName);
+                LogKV("Selinux State", selinuxText,
+                    selinuxText == "?" ? null : (selinuxText.Contains("Permissive") ? badCol : okCol));
+                LogKV("Root Access", rootText, rootState.Verdict == RootVerdict.ShellRoot ? okCol : warnCol);
+                if (rootState.Hint != null) LogKV("Root note", rootState.Hint, warnCol);
+                if (frpTarget.Length > 0) LogKV("FRP PST", "/dev/block/by-name/frp → " + frpTarget, cId);
+                LogKV("Bootloader state",
+                    flashLocked == "0" ? "unlocked" : (flashLocked == "1" ? "locked" : "-"),
+                    bootBad ? badCol : okCol);
+                if (cryptoState.Length > 0) LogKV("Crypto State", cryptoState,
+                    cryptoState == "encrypted" ? okCol : warnCol);
+                if (slotSuffix.Length > 0) LogKV("Activated slot", slotSuffix.Replace("_", ""), cName);
+                string sinceBootRaw = DeviceInfo.UptimeSeconds(uptimeOut);
+                if (sinceBootRaw.Length > 0) LogKV("Since boot", sinceBootRaw, cStore);
+                Log("Device info read successfully.", Color.FromArgb(95, 255, 175));
                 // MTK ဆို ဒီ SoC token ကနေ DA catalog ကို ကြိုတင် ချိတ် — BROM session မှာ CPU: မဖတ်ရတော့ဘူး
                 NoteMediaTekChipFromAdb(soc, board);
-                LogPair("Region / Locale  : ", (string.IsNullOrWhiteSpace(region) ? "-" : region) + " / " + (string.IsNullOrWhiteSpace(locale) ? "-" : locale), lbl, sysCol);
-                LogPair("RAM              : ", string.IsNullOrWhiteSpace(ram) ? "-" : ram, lbl, hwCol);
-                LogPair("Storage /data    : ", string.IsNullOrWhiteSpace(storage) ? "-" : storage, lbl, hwCol);
-                LogPair("Screen / Density : ", displaySize + (string.IsNullOrWhiteSpace(density) ? "" : " @ " + density + "dpi"), lbl, hwCol);
-                LogPair("Serial Number    : ", serial, lbl, uniCol);
-                if (!string.IsNullOrWhiteSpace(slotSuffix)) LogPair("A/B / Slots      : ", slotSuffix, lbl, uniCol);
-                if (bootState.Length > 0) LogPair("Bootloader State : ", bootState, lbl, bootBad ? badCol : okCol);
-                LogPair("SELinux          : ", selinuxFull, lbl, selinuxText == "?" ? Color.Gray : (selinuxText.Contains("Permissive") ? badCol : okCol));
-                LogPair("Root             : ", rootText, lbl, rootState.Verdict == RootVerdict.ShellRoot ? okCol : warnCol);
-                if (rootState.Hint != null) LogPair("Root note        : ", rootState.Hint, lbl, warnCol);
                 Log("");   // နောက်လာမယ့် output နဲ့ ခြားရန်
                 EndAggregateProgress(true, "Completed");
             }

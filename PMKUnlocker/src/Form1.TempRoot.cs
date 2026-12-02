@@ -26,6 +26,19 @@ namespace PMKUnlocker
     {
         // - su မရရင်: exploits\manifest.json match → payload push/run (ART-style kernel temp root)
         // - နောက်ဆုံး: provision/settings + wizard skip (best-effort, no-root path — any brand)
+        // 72Flasher-style quiet run — run တစ်ခုလုံးရဲ့ အသေးစိတ် log ကို buffer ထဲ သိမ်း၊
+        // အောင်မြင်ရင် ရလဒ်လိုင်းပဲ ပြ၊ မအောင်မြင်ရင် အသေးစိတ်အပြည့်အစုံ အောက်မှာ တစ်ဆိပ်တည်း ထုတ်ပြ။
+        private readonly System.Text.StringBuilder tempRootQuietBuffer = new System.Text.StringBuilder();
+        private bool tempRootQuiet;
+
+        private void TempRootQuietEnd()
+        {
+            tempRootQuiet = false;
+            if (tempRootQuietBuffer.Length > 0)
+                Log(tempRootQuietBuffer.ToString().TrimEnd(), Color.Gray);   // Log() က block နဲ့ ခြားပြပြီးသား
+            tempRootQuietBuffer.Clear();
+        }
+
         private async void BtnXiaomiTempRootFrp_Click(object sender, EventArgs e)
         {
             // exit path တိုင်းမှာ tempRootFlowActive ကို ပြန်ချရမယ် — မချရင် နောက်ပိုင်း ADB error တွေ
@@ -41,6 +54,7 @@ namespace PMKUnlocker
             }
             finally
             {
+                TempRootQuietEnd();
                 tempRootFlowActive = false;
             }
         }
@@ -134,7 +148,10 @@ namespace PMKUnlocker
                 Android = Prop("ro.build.version.release", "ro.product.build.version.release"),
                 Sdk = Prop("ro.build.version.sdk", "ro.product.build.version.sdk"),
                 Kernel = kernelVer,
-                Patch = Prop("ro.build.version.security_patch", "ro.product.build.version.security_patch"),
+                // kernel fix က vendor ဘက်က လာတာများလို့ platform/vendor နှစ်ခုထဲက အစောဆုံး date ကို ယူ
+                Patch = KernelExploit.EffectivePatchLevel(
+                    Prop("ro.build.version.security_patch", "ro.product.build.version.security_patch"),
+                    Prop("ro.vendor.build.security_patch", "ro.odm.build.security_patch")),
                 Soc = Prop(PropSocKeys),
                 Miui = miui
             };
@@ -313,6 +330,9 @@ namespace PMKUnlocker
                 return;
 
             Log("═══ Android Temp Root · " + model + " (" + fp.Codename + ") · " + selectedAdbSerial + " ═══", Color.FromArgb(0, 180, 255));
+            // 72Flasher-style — ဒီနေရာကစ အသေးစိတ်ကို buffer ထဲ သိမ်း (ေအာင်မြင်ရင် မပြ၊ မအောင်မြင်ရင် ထုတ်ပြ)
+            tempRootQuiet = true;
+            tempRootQuietBuffer.Clear();
             string ExploitName(ExploitEntry e) => string.IsNullOrWhiteSpace(e.Name) ? e.Id : e.Name;
             foreach (var (skippedEntry, why) in skippedExploits)
                 Log("[i] skipped: " + ExploitName(skippedEntry) + " — " + why, Color.Gray);
@@ -334,7 +354,7 @@ namespace PMKUnlocker
             Log("Device: " + brand + (string.IsNullOrWhiteSpace(market) ? "" : " " + market) +
                 " · " + osVer + (string.IsNullOrWhiteSpace(region) ? "" : " (" + region + ")") +
                 " · A" + fp.Android + "/" + fp.Sdk +
-                (string.IsNullOrWhiteSpace(fp.Patch) ? "" : " · patch " + fp.Patch), Color.Gainsboro);
+                (string.IsNullOrWhiteSpace(fp.Patch) ? "" : " · patch " + fp.Patch + " (platform/vendor min)"), Color.Gainsboro);
             Log("SoC: " + (string.IsNullOrWhiteSpace(soc) ? Prop("ro.hardware") : soc) +
                 (string.IsNullOrWhiteSpace(board) ? "" : " (" + board + ")") +
                 " · kernel " + fp.Kernel, Color.Gainsboro);
@@ -527,6 +547,8 @@ namespace PMKUnlocker
             // Root ရရင် summary block ပြပြီး ရပ် — FRP ကို FRP Reset (ROOT) နဲ့ ဆက်လုပ်မယ်
             if (hasRoot)
             {
+                tempRootQuiet = false;          // အောင်မြင်ရင် ရလဒ် block ကို တိုက်ရိုက် ပြ
+                tempRootQuietBuffer.Clear();    // အသေးစိတ်ကို မြှုပ်နှိမ် — 72Flasher လို တိတ်ဆိတ်
                 string suCtx = "unknown";
                 int ci = (suId ?? "").IndexOf("context=", StringComparison.Ordinal);
                 if (ci >= 0) suCtx = suId.Substring(ci + 8).Trim();
@@ -1582,6 +1604,12 @@ Log("[!] Provision settings not applied — Android 11+ may need temp root (Magi
                     {
                         if (realSec < 0) realSec = tickSec;
                         Log("[OK] Root detected while the exploit was still running — " + earlyEvidence, Color.LightGreen);
+                        // root script က uid=0 ရပြီးမှ ksud late-load ကို လုပ်တယ် — အဲဒီအထိ စောင့်ပြီးမှ ရပ်တယ်။
+                        string ksuTail = await WaitForGhostLockRootScriptAsync(60);
+                        if (ksuTail.IndexOf("KernelSU module loaded", StringComparison.OrdinalIgnoreCase) >= 0)
+                            Log("[OK] KernelSU module loaded (ksud late-load) — su ကို ဆက်စမ်းတော့မယ်။", Color.LightGreen);
+                        else if (ksuTail.IndexOf("late-load exit=", StringComparison.OrdinalIgnoreCase) >= 0)
+                            Log("[i] ksud late-load ပြီးပါပြီ — module/su ကို စစ်တော့မယ်။", Color.Gray);
                         Log("[i] GhostLock ကို ချက်ချင်းရပ်လိုက်ပြီ (timeout ကို မစော့ပါ) · DFRoot fallback ကို မဆက်ပါ။", Color.Cyan);
                         await ExecuteCommandQuickAsync("adb.exe",
                             "shell \"kill -9 $(pidof ghostlock) 2>/dev/null; true\"");
@@ -2220,6 +2248,14 @@ Log("[!] Provision settings not applied — Android 11+ may need temp root (Magi
                     Log("[OK] KernelSU manager installed — GhostLock can late-load kernelsu.ko.", Color.LightGreen);
                     return;
                 }
+                // ROM က adb install ကို ပိတ်ထားရင် (MIUI/HyperOS) — GhostLock လိုတာက APK မဟုတ်ဘဲ ksud ပါ။
+                // manager APK ထဲက arm64 libksud.so ကို ဆွဲထုတ်ပြီး /data/local/tmp/ksud သို့ တိုက်ရိုက် ချပေးတယ်။
+                if (await StageKsudFromManagerApkAsync(apk))
+                {
+                    Log("[i] manager APK install မလိုတော့ပါ — root script က /data/local/tmp/ksud ကို သုံးမယ်။", Color.Gray);
+                    return;
+                }
+
                 Log("[!] KernelSU manager install failed — GhostLock root will stay without su.", Color.OrangeRed);
                 foreach (string raw in (insOut ?? "").Replace("\r", "").Split('\n'))
                     if (raw.Trim().Length > 0) Log("    " + raw.Trim(), Color.OrangeRed);
@@ -2227,6 +2263,78 @@ Log("[!] Provision settings not applied — Android 11+ may need temp root (Magi
             catch (Exception ex)
             {
                 Log("[!] KernelSU manager step skipped: " + ex.Message, Color.Orange);
+            }
+        }
+
+        // GhostLock ရဲ့ root script က `late-load` ကို uid=0 ရပြီးမှ လုပ်တယ်။ module တက်တာ (သို့) script
+        // ရပ်တာကို မမြင်မချင်း su probe က အစောကြီး ဖြစ်နေတတ်တယ် — ဒါကြောင့် device log ကို ဒီမှာ စောင့်ကြည့်တယ်။
+        private async Task<string> WaitForGhostLockRootScriptAsync(int maxSec)
+        {
+            string last = "";
+            for (int i = 0; i < maxSec; i++)
+            {
+                last = (await ExecuteCommandQuickAsync("adb.exe",
+                    "shell cat /data/local/tmp/.ghostlock_ksu.log", 8000)) ?? "";
+                if (last.IndexOf("KernelSU module loaded", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    last.IndexOf("KernelSU already loaded", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    last.IndexOf("late-load exit=", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    last.IndexOf("ksud missing", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    last.IndexOf("KernelSU module not loaded", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    last.IndexOf("temp su unavailable", StringComparison.OrdinalIgnoreCase) >= 0)
+                    break;
+                await Task.Delay(1000);
+            }
+            return last;
+        }
+
+        // GhostLock ရဲ့ on-device root script က ksud ကို (1) manager APK ရဲ့ lib/arm64/libksud.so၊ (2)
+        // /data/local/tmp/ksud၊ (3) /data/adb/ksu/bin/ksud ဆိုပြီး ရှာတယ်။ MIUI/HyperOS က adb install ကို
+        // ပိတ်ထားရင် (1) မရနိုင်ဘူး — ဒါကြောင့် APK ထဲက libksud.so ကို ဆွဲထုတ်ပြီး (2) မှာ ချပေးတယ်။
+        // APK ကို install လုပ်တာ မဟုတ်လို့ ROM ရဲ့ installer restriction ကို မထိတွေ့ပါ။
+        private async Task<bool> StageKsudFromManagerApkAsync(string apk)
+        {
+            string temp = Path.Combine(Path.GetTempPath(), "pmk_ksud_" + Guid.NewGuid().ToString("N") + ".so");
+            try
+            {
+                string? entry;
+                using (var zip = System.IO.Compression.ZipFile.OpenRead(apk))
+                    entry = ApkInstallPolicy.KsudEntryName(zip.Entries.Select(e => e.FullName));
+                if (entry == null)
+                {
+                    Log("[!] " + Path.GetFileName(apk) + " ထဲမှာ arm64 libksud.so မပါပါ။", Color.Orange);
+                    return false;
+                }
+
+                using (var zip = System.IO.Compression.ZipFile.OpenRead(apk))
+                using (Stream src = zip.GetEntry(entry)!.Open())
+                using (FileStream dst = File.Create(temp))
+                    src.CopyTo(dst);
+
+                if (!KernelExploit.IsArm64Elf(temp))
+                {
+                    Log("[!] " + entry + " က arm64 ELF မဟုတ်ပါ — ဖုန်းပေါ် မချပါ။", Color.Orange);
+                    return false;
+                }
+
+                await AdbRunAsync("push \"" + temp + "\" /data/local/tmp/ksud", 180000);
+                string ready = await AdbRunAsync(
+                    "shell \"chmod 755 /data/local/tmp/ksud; test -x /data/local/tmp/ksud && echo PMK_KSUD_READY\"", 30000);
+                bool ok = (ready ?? "").IndexOf("PMK_KSUD_READY", StringComparison.Ordinal) >= 0;
+                if (ok)
+                    Log("[OK] ksud staged → /data/local/tmp/ksud (" + new FileInfo(temp).Length +
+                        " B) — GhostLock late-load အတွက် အဆင်သင့်။", Color.LightGreen);
+                else
+                    Log("[!] ksud ကို ဖုန်းပေါ် ချလို့ မရပါ — adb push/chmod ကို စစ်ပါ။", Color.Orange);
+                return ok;
+            }
+            catch (Exception ex)
+            {
+                Log("[!] ksud stage မရပါ: " + ex.Message, Color.Orange);
+                return false;
+            }
+            finally
+            {
+                try { File.Delete(temp); } catch { }
             }
         }
 
