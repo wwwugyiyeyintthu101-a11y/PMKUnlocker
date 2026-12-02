@@ -115,6 +115,9 @@ namespace PMKUnlocker
 
         private Button btnFbSwitchSlot;
 
+        // Bootloader unlocked (unlocked: yes) ဖုန်းတွေအတွက် FRP Remove — fastboot erase frp
+        private Button btnFbFrp;
+
         private Panel grpMiFlash;
 
         private Button btnMiRomFolder;

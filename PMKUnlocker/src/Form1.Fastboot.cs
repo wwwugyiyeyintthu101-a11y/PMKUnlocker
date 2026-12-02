@@ -687,5 +687,83 @@ namespace PMKUnlocker
             }
         }
 
+        // ================= REMOVE FRP (FASTBOOT · unlocked bootloader) =================
+        // Bootloader unlock ဖြစ်ထားတဲ့ ဖုန်းမှာ 'fastboot erase frp' က FRP partition ကို ရှင်းတယ်။
+        // ဒါက Factory Reset Protection (Google account lock) ကို ဖျက်တာမို့ ဖုန်းပိုင်ရှင် ခွင့်ပြုချက် လိုတယ်။
+        // data/photos မကျ — frp partition ပဲ ရှင်းတယ်။
+        private async void BtnFbFrp_Click(object sender, EventArgs e)
+        {
+            if (!await FastbootReadyAsync("Remove FRP"))
+            {
+                SetProgress(0, "No fastboot device", "0 MB/s");
+                return;
+            }
+
+            // (1) Bootloader state — "unlocked: yes" မဟုတ်ရင် frp erase ကို bootloader က ငြင်းတယ်
+            Dictionary<string, string> unlockVars = ParseFastbootVars(await ExecuteCommandQuickAsync("fastboot.exe", "getvar unlocked"));
+            string st;
+            string unlockState = unlockVars.TryGetValue("unlocked", out st) && !string.IsNullOrWhiteSpace(st) ? st.Trim() : "";
+            bool unlocked = unlockState.Equals("yes", StringComparison.OrdinalIgnoreCase) || unlockState == "1";
+
+            Dictionary<string, string> userVars = ParseFastbootVars(await ExecuteCommandQuickAsync("fastboot.exe", "getvar is-userspace"));
+            string us;
+            bool fastbootd = userVars.TryGetValue("is-userspace", out us) && us.Trim().Equals("yes", StringComparison.OrdinalIgnoreCase);
+
+            Log("---- bootloader state ----", Color.Gray);
+            LogPair("Bootloader unlocked   : ",
+                unlocked ? "yes" : (unlockState.Length > 0 ? unlockState : "unknown"),
+                Color.FromArgb(130, 145, 170),
+                unlocked ? Color.FromArgb(255, 180, 70) : Color.FromArgb(95, 255, 175));
+            if (fastbootd)
+                Log("[!] fastbootd (userspace) မှာ ရောက်နေတယ် — 'erase frp' ကို ငြင်းနိုင်တယ်။ Power + Vol- နဲ့ bootloader ပြန်ဝင်ပါ။", Color.Orange);
+
+            if (!unlocked)
+            {
+                ConfirmDialog.Show(
+                    "Bootloader unlock မလုပ်ရသေးပါ (unlocked: " + (unlockState.Length > 0 ? unlockState : "unknown") + ")" + Environment.NewLine + Environment.NewLine +
+                    "Fastboot နဲ့ FRP ရှင်းဖို့ bootloader unlock ဖြစ်ရမယ် —" + Environment.NewLine +
+                    "• Developer options → OEM unlocking ဖွင့်" + Environment.NewLine +
+                    "• fastboot flashing unlock (ဖုန်း screen မှာ အတည်ပြု)" + Environment.NewLine + Environment.NewLine +
+                    "မဖြစ်ရင် ADB tab က FRP Reset (root / no-root) နည်းလမ်းတွေ သုံးပါ။",
+                    "Remove FRP", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                Log("[!] Remove FRP: bootloader locked — unlock မလုပ်ရင် fastboot erase frp မရပါ။", Color.OrangeRed);
+                return;
+            }
+
+            if (ConfirmDialog.Show(
+                    "Remove FRP (fastboot)" + Environment.NewLine + Environment.NewLine +
+                    "• Google account ကာကွယ်မှု (FRP) ကို ဖျက်မယ် — ဖုန်းပိုင်ရှင် ခွင့်ပြုချက် ရှိမှ လုပ်ပါ" + Environment.NewLine +
+                    "• frp partition ပဲ ရှင်းတယ် — photos/data မကျပါ" + Environment.NewLine +
+                    "• ပြီးရင် ဖုန်း auto reboot ဖြစ်မယ်" + Environment.NewLine + Environment.NewLine +
+                    "ဆက်လုပ်မလား?",
+                    "Confirm Remove FRP", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+                return;
+
+            Log("========================================================", Color.FromArgb(0, 180, 255));
+            Log("   FASTBOOT - REMOVE FRP", Color.White);
+            Log("========================================================", Color.FromArgb(0, 180, 255));
+            Log("[*] Erasing frp partition ...", Color.Orange);
+            bool ok = await ExecuteCommandCleanAsync("fastboot.exe", "erase frp", "Remove FRP", showRawOutput: true);
+            if (!ok)
+            {
+                Log("[!] 'fastboot erase frp' failed on this phone / fastboot.", Color.OrangeRed);
+                Log("[i] Try: ADB tab → FRP Reset (ROOT) (root ရှိရင်)၊ ဒါမှမဟုတ် bootloader ကို အရင် unlock လုပ်ပါ။", Color.Orange);
+                ConfirmDialog.Show(
+                    "'fastboot erase frp' မအောင်မြင်ပါ။" + Environment.NewLine + Environment.NewLine +
+                    "ဖြစ်နိုင်တဲ့ အကြောင်းရင်း —" + Environment.NewLine +
+                    "• bootloader unlock မဖြစ်သေး (unlocked: no)" + Environment.NewLine +
+                    "• fastbootd (userspace) mode — bootloader ပြန်ဝင်ပါ" + Environment.NewLine +
+                    "• ဒီ fastboot က frp partition ကို မထောက်ပံ့ဘူး" + Environment.NewLine + Environment.NewLine +
+                    "Log ထဲက raw output ကို ကြည့်ပါ။",
+                    "Remove FRP", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            Log("[OK] frp partition erased — Google account lock (FRP) ရှင်းသွားပါပြီ။", Color.LightGreen);
+
+            bool rb = await ExecuteCommandCleanAsync("fastboot.exe", "reboot", "Reboot after FRP", quiet: true, quietFail: true);
+            Log(" Rebooting device ... " + (rb ? "Ok" : "Failed"), rb ? Color.LightGreen : Color.OrangeRed);
+            Log("[i] ဖုန်း boot ပြီး setup wizard မှာ Google account မတောင်းတော့တာ စစ်ပါ။", Color.Gray);
+        }
+
     }
 }

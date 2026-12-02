@@ -267,6 +267,12 @@ namespace PMKUnlocker
             btnFbBootTemp = Create3DButton("🚀 Boot Temp", UiX(3), UiY(0), UiBtnW, UiBtnH, ButtonTheme.Purple);
             btnFbBootTemp.Click += BtnFbBootTemp_Click;
 
+            // Bootloader unlocked ဖုန်းအတွက် FRP Remove — fastboot erase frp (data မကျ)
+            btnFbFrp = Create3DButton("🔓 Remove FRP", UiX(4), UiY(0), UiBtnW, UiBtnH, ButtonTheme.Red);
+            btnFbFrp.Click += BtnFbFrp_Click;
+            if (toolTipMain != null)
+                Tip(btnFbFrp, "Bootloader unlocked (unlocked: yes) ဖုန်းအတွက် — fastboot erase frp နဲ့ Google account (FRP) ကို ရှင်းတယ်။ userdata မကျပါ။");
+
             btnFbRebootSystem = Create3DButton("🔄 Reboot System", UiX(0), UiY(1), UiBtnW, UiBtnH, ButtonTheme.Green);
             btnFbRebootSystem.Click += async (s, e) => { await ExecuteCommandCleanAsync("fastboot.exe", "reboot", "Reboot System"); };
 
@@ -421,7 +427,7 @@ namespace PMKUnlocker
             Panel grpAdbLock = CreateGroupPanel("ADB · LOCK / RESET", 540, UiY(3), 2,
                 btnAdbRemoveLock, btnAdbFactoryReset);
 
-            Panel grpFbInfo = CreateGroupPanel("FASTBOOT · INFO & FLASH", UiX(0), UiY(0), 4, btnFbInfo, btnFbArb, btnFbFlash, btnFbBootTemp);
+            Panel grpFbInfo = CreateGroupPanel("FASTBOOT · INFO / FLASH / FRP", UiX(0), UiY(0), 5, btnFbInfo, btnFbArb, btnFbFlash, btnFbBootTemp, btnFbFrp);
             Panel grpFbOps = CreateGroupPanel("FASTBOOT · UNLOCK & REBOOT", UiX(0), UiY(2), 5, btnFbErase, btnFbRebootSystem, btnFbRebootRecovery, btnFbRebootEdl, btnFbSwitchSlot);
             Panel grpAdbReboot = CreateGroupPanel("ADB · REBOOT", UiX(0), UiY(3), 3, lblAdbReboot, cmbAdbReboot, btnAdbRebootExecute);
 
